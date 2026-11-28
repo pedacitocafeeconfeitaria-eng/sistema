@@ -40,7 +40,7 @@ const GESTAO = [
   { re: /^\/gestao\/operacao\/(producao|desperdicio|ambos)$/, area: 'operacao', load: () => import('./pages/operacao.js') },
   { re: /^\/gestao\/estoque$/, area: 'estoque', load: () => import('./pages/estoque-lista.js') },
   { re: /^\/gestao\/estoque\/dashboard$/, area: 'estoque', load: () => import('./pages/estoque-dashboard.js') },
-  { re: /^\/gestao\/compras(?:\/(pedidos|sugestao|fornecedores|cotacoes))?$/, area: 'compras', load: () => import('./pages/compras.js') },
+  { re: /^\/gestao\/compras(?:\/(lista|pedidos|sugestao|fornecedores|cotacoes))?$/, area: 'compras', load: () => import('./pages/compras.js') },
   { re: /^\/gestao\/notas$/, area: 'notas', load: () => import('./pages/notas.js') },
   { re: /^\/gestao\/fichas$/, area: 'fichas', load: () => import('./pages/fichas.js') },
   { re: /^\/gestao\/cadastros\/(produtos|insumos)$/, area: 'cadastros', load: () => import('./pages/cadastros.js') },
@@ -59,7 +59,7 @@ const NAV = [
   ['Operação', [
     { area: 'operacao', label: 'Produção e perdas', icon: 'chef', href: '/gestao/operacao/ambos', sub: [['Visão geral', '/gestao/operacao/ambos'], ['Produção', '/gestao/operacao/producao'], ['Desperdício', '/gestao/operacao/desperdicio']] },
     { area: 'estoque', label: 'Estoque', icon: 'box', href: '/gestao/estoque', sub: [['Saldos', '/gestao/estoque'], ['Indicadores', '/gestao/estoque/dashboard']] },
-    { area: 'compras', label: 'Compras', icon: 'cart', href: '/gestao/compras/pedidos', sub: [['Pedidos', '/gestao/compras/pedidos'], ['Sugestão de compra', '/gestao/compras/sugestao'], ['Fornecedores', '/gestao/compras/fornecedores'], ['Cotações e preços', '/gestao/compras/cotacoes']] },
+    { area: 'compras', label: 'Compras', icon: 'cart', href: '/gestao/compras/lista', sub: [['Lista de compras', '/gestao/compras/lista'], ['Pedidos', '/gestao/compras/pedidos'], ['Sugestão de compra', '/gestao/compras/sugestao'], ['Fornecedores', '/gestao/compras/fornecedores'], ['Cotações e preços', '/gestao/compras/cotacoes']] },
     { area: 'encomendas', label: 'Encomendas', icon: 'cake', href: '/gestao/encomendas' },
     { area: 'notas', label: 'Notas fiscais', icon: 'file', href: '/gestao/notas' },
     { area: 'fichas', label: 'Fichas técnicas', icon: 'clipboard', href: '/gestao/fichas' },

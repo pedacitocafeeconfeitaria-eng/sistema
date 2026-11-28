@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { h, card, field, input, select, textarea, toast, icon, alertBox, empty, loading } from '../ui.js';
 import { publicLayout } from './_public.js';
+import { textoLista, linkWhatsApp, LS_FONE } from './_lista.js';
 
 export async function render(root) {
   const body = publicLayout(root, { title: 'Lista de Compras', subtitle: 'Cozinha · sincronizada entre as lojas' });
@@ -47,7 +48,12 @@ export async function render(root) {
   function drawLista() {
     const comprados = itens.filter((i) => i.comprado).length;
     const acoes = document.getElementById('lista-acoes');
-    acoes.replaceChildren(comprados ? h('button', { class: 'btn ghost small', onClick: async () => {
+    const paraTexto = () => itens.map((i) => ({ item: i.produto, quantidade: i.quantidade, comprado: i.comprado, loja: i.loja === 'Villa' ? 'VILLA' : i.loja === 'Souza Cruz' ? 'SOUZA_CRUZ' : null }));
+    const pendentes = itens.length - comprados;
+    let fone = ''; try { fone = localStorage.getItem(LS_FONE) || ''; } catch (e) { /* */ }
+    acoes.replaceChildren(pendentes ? h('a', { class: 'btn small', target: '_blank', rel: 'noopener', href: linkWhatsApp(textoLista(paraTexto()), fone) }, 'Enviar no WhatsApp') : '',
+      pendentes ? h('button', { class: 'btn ghost small', onClick: async () => { try { await navigator.clipboard.writeText(textoLista(paraTexto())); toast('Lista copiada.', 'ok'); } catch (e) { toast('Não deu para copiar neste aparelho.', 'error'); } } }, icon('copy'), 'Copiar') : '',
+      comprados ? h('button', { class: 'btn ghost small', onClick: async () => {
       if (!confirm(`Remover ${comprados} item(ns) já comprado(s) da lista?`)) return;
       try { await api.del('/api/public/lista/comprados'); await carregar(); } catch (e) { toast(e.message, 'error'); }
     } }, `Limpar comprados (${comprados})`) : '');

@@ -3,6 +3,7 @@ import { sb } from '../api.js';
 import { h, card, kpi, field, input, select, table, toast, loading, alertBox, icon, brl, num, dataBR, hojeISO, combo } from '../ui.js';
 import { pageHeader } from './_painel.js';
 import { paginaLista, drawer, ok, abas } from '../crud.js';
+import { textoLista, linkWhatsApp, imprimirLista, LS_FONE } from './_lista.js';
 
 const LOJAS = [{ value: 'VILLA', label: 'Villa Schlosser' }, { value: 'SOUZA_CRUZ', label: 'Souza Cruz' }];
 const lojaNome = (l) => (l === 'VILLA' ? 'Villa' : l === 'SOUZA_CRUZ' ? 'Souza Cruz' : '—');
@@ -10,11 +11,12 @@ const STATUS = { RASCUNHO: ['Rascunho', ''], ENVIADO: ['Enviado', 'info'], RECEB
 const FORMAS = ['Boleto', 'Pix', 'Dinheiro', 'Cartão', 'Débito', 'Transferência', 'À vista'];
 
 export async function render(main, { match }) {
-  const aba = match[1] || 'pedidos';
+  const aba = match[1] || 'lista';
   pageHeader(main, { title: 'Compras', sub: 'Pedidos, recebimento, fornecedores e cotações' });
-  main.append(abas([['pedidos', 'Pedidos'], ['sugestao', 'Sugestão de compra'], ['fornecedores', 'Fornecedores'], ['cotacoes', 'Cotações e preços']], aba, (id) => { location.hash = `/gestao/compras/${id}`; }));
+  main.append(abas([['lista', 'Lista de compras'], ['pedidos', 'Pedidos'], ['sugestao', 'Sugestão de compra'], ['fornecedores', 'Fornecedores'], ['cotacoes', 'Cotações e preços']], aba, (id) => { location.hash = `/gestao/compras/${id}`; }));
   const area = h('div', { style: { marginTop: '16px' } }, loading('Carregando...'));
   main.append(area);
+  if (aba === 'lista') return listaCompras(area);
   const cad = await cadastrosBase();
   if (aba === 'pedidos') return pedidos(area, cad);
   if (aba === 'sugestao') return sugestao(area, cad);
@@ -29,6 +31,64 @@ async function cadastrosBase() {
     sb.from('contas_bancarias').select('id,nome').eq('ativo', true).order('nome').then(ok),
   ]);
   return { forn, ins, contas, fornNome: new Map(forn.map((f) => [f.id, f.nome])), insMap: new Map(ins.map((i) => [i.id, i])) };
+}
+
+// ---------------------------------------------------------------- LISTA DE COMPRAS
+// O que o pessoal pede pelo formulário /lista. Dá para marcar comprado e mandar a lista pro comprador no WhatsApp.
+async function listaCompras(area) {
+  let loja = 'TODAS';
+  let itens = [];
+  async function carregar() {
+    try {
+      itens = ok(await sb.from('lista_compras').select('*').or(`comprado.eq.false,criado_em.gt.${new Date(Date.now() - 3 * 864e5).toISOString()}`).order('criado_em', { ascending: false }).limit(500));
+      desenhar();
+    } catch (e) { area.replaceChildren(alertBox(e.message)); }
+  }
+  let fone = ''; try { fone = localStorage.getItem(LS_FONE) || ''; } catch (e) { /* sem storage */ }
+  const foneIn = input({ type: 'tel', placeholder: '(47) 99999-9999', value: fone, onInput: (e) => { fone = e.target.value; try { localStorage.setItem(LS_FONE, fone); } catch (x) { /* */ } } });
+
+  function desenhar() {
+    const vis = itens.filter((i) => loja === 'TODAS' || i.loja === loja);
+    const pend = vis.filter((i) => !i.comprado);
+    const comp = vis.filter((i) => i.comprado);
+    const enviar = () => { window.open(linkWhatsApp(textoLista(vis), fone), '_blank', 'noopener'); };
+    const copiar = async () => { try { await navigator.clipboard.writeText(textoLista(vis)); toast('Lista copiada. É só colar no WhatsApp.', 'ok'); } catch (e) { drawer('Lista de compras', h('textarea', { class: 'textarea', rows: 16, value: textoLista(vis) })); } };
+    const compartilhar = navigator.share ? async () => { try { await navigator.share({ title: 'Lista de compras', text: textoLista(vis) }); } catch (e) { /* cancelado */ } } : null;
+    const marcar = async (it, v) => { it.comprado = v; desenhar(); try { ok(await sb.from('lista_compras').update({ comprado: v }).eq('id', it.id)); } catch (e) { toast(e.message, 'error'); carregar(); } };
+    const linha = (it) => h('div', { class: `check-item${it.comprado ? ' done' : ''}` },
+      h('input', { type: 'checkbox', checked: it.comprado, onChange: (e) => marcar(it, e.target.checked) }),
+      h('div', { style: { flex: 1, minWidth: 0 } },
+        h('div', {}, h('span', { class: 'ci-name' }, it.item), it.quantidade ? h('span', { class: 'muted', style: { marginLeft: '8px' } }, it.quantidade) : ''),
+        h('div', { style: { marginTop: '4px', display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px' } },
+          h('span', { class: 'badge' }, lojaNome(it.loja)),
+          it.pedido_por ? h('span', { class: 'muted' }, it.pedido_por) : '',
+          h('span', { class: 'muted' }, new Date(it.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })))),
+      h('button', { class: 'btn ghost small danger-text', title: 'Excluir item', onClick: async () => {
+        if (!confirm(`Excluir "${it.item}" da lista?`)) return;
+        try { ok(await sb.from('lista_compras').delete().eq('id', it.id)); itens = itens.filter((x) => x !== it); desenhar(); } catch (e) { toast(e.message, 'error'); }
+      } }, icon('trash')));
+    area.replaceChildren(
+      h('div', { class: 'grid g4', style: { marginBottom: '14px' } },
+        kpi({ label: 'Para comprar', value: num(pend.length), tone: 'expense' }),
+        kpi({ label: 'Villa', value: num(pend.filter((i) => i.loja === 'VILLA').length) }),
+        kpi({ label: 'Souza Cruz', value: num(pend.filter((i) => i.loja === 'SOUZA_CRUZ').length) }),
+        kpi({ label: 'Comprados (3 dias)', value: num(comp.length), tone: 'revenue' })),
+      card({ title: 'Enviar para o comprador', desc: 'Manda os itens pendentes, separados por loja, no WhatsApp.' },
+        h('div', { class: 'form-row', style: { alignItems: 'flex-end', flexWrap: 'wrap' } },
+          field('Loja', (() => { const s = select([{ value: 'TODAS', label: 'As duas lojas' }, ...LOJAS], { onChange: (e) => { loja = e.target.value; desenhar(); } }); s.value = loja; return s; })()),
+          field('WhatsApp do comprador', foneIn)),
+        h('div', { class: 'form-row', style: { marginTop: '10px', flexWrap: 'wrap' } },
+          h('button', { class: 'btn', disabled: !pend.length, onClick: enviar }, 'Enviar no WhatsApp'),
+          h('button', { class: 'btn ghost', disabled: !pend.length, onClick: copiar }, icon('copy'), 'Copiar lista'),
+          compartilhar ? h('button', { class: 'btn ghost', disabled: !pend.length, onClick: compartilhar }, 'Compartilhar…') : null,
+          h('button', { class: 'btn ghost', disabled: !pend.length, onClick: () => imprimirLista(vis) }, icon('download'), 'PDF / imprimir')),
+        h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '8px' } }, 'Sem número, o WhatsApp abre para você escolher o contato. O número fica salvo neste aparelho.')),
+      h('div', { style: { height: '14px' } }),
+      card({ title: `Itens (${pend.length} pendentes)`, actions: h('a', { class: 'btn ghost small', href: '#/lista', target: '_blank' }, 'Abrir formulário da equipe') },
+        pend.length || comp.length ? h('div', { class: 'form-stack', style: { gap: '8px' } }, [...pend, ...comp].map(linha)) : h('div', { class: 'muted' }, 'Nenhum item na lista.')));
+  }
+  await carregar();
+  const timer = setInterval(() => { if (!document.body.contains(area)) return clearInterval(timer); if (!document.hidden) carregar(); }, 20000);
 }
 
 // ---------------------------------------------------------------- PEDIDOS
