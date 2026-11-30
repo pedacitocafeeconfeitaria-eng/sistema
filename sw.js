@@ -1,6 +1,6 @@
 // Service worker: deixa o sistema instalável como app e abre a tela certa ao tocar num aviso.
 // Os dados vêm sempre do servidor (rede primeiro); o cache só serve de reserva sem internet.
-const CACHE = 'pedacito-v4';
+const CACHE = 'pedacito-v5';
 const BASE = ['./', 'index.html', 'css/app.css', 'img/icon.svg', 'img/icon-192.png', 'manifest.json'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).then(() => self.skipWaiting())); });
