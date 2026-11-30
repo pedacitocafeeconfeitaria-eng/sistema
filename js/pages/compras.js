@@ -1,6 +1,6 @@
 // Compras: pedidos (do rascunho ao recebimento), fornecedores, cotações e sugestão de compra.
 import { sb } from '../api.js';
-import { h, card, kpi, field, input, select, table, toast, loading, alertBox, icon, brl, num, dataBR, hojeISO, combo } from '../ui.js';
+import { h, card, kpi, field, input, select, table, toast, loading, alertBox, icon, brl, num, dataBR, hojeISO, combo, parseNum } from '../ui.js';
 import { pageHeader } from './_painel.js';
 import { paginaLista, drawer, ok, abas } from '../crud.js';
 import { textoLista, linkWhatsApp, imprimirLista, LS_FONE } from './_lista.js';
@@ -13,20 +13,21 @@ const FORMAS = ['Boleto', 'Pix', 'Dinheiro', 'Cartão', 'Débito', 'Transferênc
 export async function render(main, { match }) {
   const aba = match[1] || 'lista';
   pageHeader(main, { title: 'Compras', sub: 'Pedidos, recebimento, fornecedores e cotações' });
-  main.append(abas([['lista', 'Lista de compras'], ['pedidos', 'Pedidos'], ['sugestao', 'Sugestão de compra'], ['fornecedores', 'Fornecedores'], ['cotacoes', 'Cotações e preços']], aba, (id) => { location.hash = `/gestao/compras/${id}`; }));
+  main.append(abas([['lista', 'Lista de compras'], ['pedidos', 'Pedidos'], ['sugestao', 'Sugestão de compra'], ['custos', 'Frete e taxas'], ['fornecedores', 'Fornecedores'], ['cotacoes', 'Cotações e preços']], aba, (id) => { location.hash = `/gestao/compras/${id}`; }));
   const area = h('div', { style: { marginTop: '16px' } }, loading('Carregando...'));
   main.append(area);
   if (aba === 'lista') return listaCompras(area);
   const cad = await cadastrosBase();
   if (aba === 'pedidos') return pedidos(area, cad);
   if (aba === 'sugestao') return sugestao(area, cad);
+  if (aba === 'custos') return custosCompra(area, cad);
   if (aba === 'fornecedores') return fornecedores(area);
   if (aba === 'cotacoes') return cotacoes(area, cad);
 }
 
 async function cadastrosBase() {
   const [forn, ins, contas] = await Promise.all([
-    sb.from('fornecedores').select('id,nome,whatsapp,telefone,prazo_pagto,forma_pagto').eq('ativo', true).order('nome').then(ok),
+    sb.from('fornecedores').select('id,nome,whatsapp,telefone,prazo_pagto,forma_pagto,taxa_boleto').eq('ativo', true).order('nome').then(ok),
     sb.from('insumos').select('id,nome,unidade,custo_unitario,categoria,estoque_minimo,fornecedor_pref').eq('ativo', true).order('nome').then(ok),
     sb.from('contas_bancarias').select('id,nome').eq('ativo', true).order('nome').then(ok),
   ]);
@@ -91,6 +92,93 @@ async function listaCompras(area) {
   const timer = setInterval(() => { if (!document.body.contains(area)) return clearInterval(timer); if (!document.hidden) carregar(); }, 20000);
 }
 
+// ---------------------------------------------------------------- FRETE E TAXAS
+// Quanto se paga de frete e de taxa de emissão de boleto nas compras, por fornecedor e por nota.
+const RE_FRETE = /FRETE|TRANSPORTE|ENTREGA/i;
+const RE_TAXA = /BOLETO|TARIFA|TAXA (DE )?(EMISS|COBRAN|BANC)|DESP\.? ?BANC/i;
+export function custosNota(n) {
+  const extra = (n.nota_itens || []).filter((i) => !i.insumo_id && i.estoque_lancado);
+  const fItens = extra.filter((i) => RE_FRETE.test(i.descricao)).reduce((a, i) => a + Number(i.valor_total || 0), 0);
+  const tItens = extra.filter((i) => !RE_FRETE.test(i.descricao) && RE_TAXA.test(i.descricao)).reduce((a, i) => a + Number(i.valor_total || 0), 0);
+  const frete = Number(n.frete || 0) + fItens, taxa = Number(n.taxa_boleto || 0) + tItens, outras = Number(n.outras_despesas || 0);
+  return { frete, taxa, outras, extras: frete + taxa + outras };
+}
+
+async function custosCompra(area, cad) {
+  const hoje = hojeISO();
+  let mes = hoje.slice(0, 7), loja = 'TODAS', notas = [];
+  async function carregar() {
+    area.replaceChildren(loading('Carregando notas...'));
+    const [a, m] = mes.split('-').map(Number);
+    const ini = `${mes}-01`, fim = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
+    try {
+      notas = ok(await sb.from('notas_fiscais').select('id,numero,loja,fornecedor_id,data_emissao,data_entrada,valor_total,frete,taxa_boleto,outras_despesas,tipo_doc,pedido_id,nota_itens(descricao,valor_total,insumo_id,estoque_lancado)')
+        .gte('data_entrada', ini).lt('data_entrada', fim).order('data_entrada', { ascending: false }).limit(2000));
+      desenhar();
+    } catch (e) { area.replaceChildren(alertBox(e.message)); }
+  }
+  function desenhar() {
+    const vis = notas.filter((n) => loja === 'TODAS' || n.loja === loja).map((n) => ({ ...n, c: custosNota(n) }));
+    const soma = (k) => vis.reduce((a, n) => a + n.c[k], 0);
+    const compras = vis.reduce((a, n) => a + Number(n.valor_total || 0), 0);
+    const pct = (v) => (compras > 0 ? `${(v / compras * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% das compras` : undefined);
+    const porForn = new Map();
+    for (const n of vis) {
+      const k = n.fornecedor_id || 0; const f = porForn.get(k) || { fornecedor_id: k, notas: 0, compras: 0, frete: 0, taxa: 0, outras: 0, comFrete: 0, comTaxa: 0 };
+      f.notas++; f.compras += Number(n.valor_total || 0); f.frete += n.c.frete; f.taxa += n.c.taxa; f.outras += n.c.outras;
+      if (n.c.frete > 0) f.comFrete++; if (n.c.taxa > 0) f.comTaxa++; porForn.set(k, f);
+    }
+    const forns = [...porForn.values()].sort((a, b) => (b.frete + b.taxa + b.outras) - (a.frete + a.taxa + a.outras) || b.compras - a.compras);
+    const nomeF = (id) => cad.fornNome.get(id) || 'Sem fornecedor';
+    const mesIn = input({ type: 'month', value: mes, onChange: (e) => { if (e.target.value) { mes = e.target.value; carregar(); } } });
+    const lojaSel = select([{ value: 'TODAS', label: 'As duas lojas' }, ...LOJAS], { onChange: (e) => { loja = e.target.value; desenhar(); } }); lojaSel.value = loja;
+    area.replaceChildren(
+      h('div', { class: 'filters', style: { marginBottom: '14px' } }, field('Mês', mesIn), field('Loja', lojaSel)),
+      h('div', { class: 'grid g4', style: { marginBottom: '14px' } },
+        kpi({ label: 'Compras no mês', value: brl(compras), hint: `${num(vis.length)} nota(s)` }),
+        kpi({ label: 'Frete', value: brl(soma('frete')), tone: 'expense', hint: pct(soma('frete')) }),
+        kpi({ label: 'Taxa de boleto', value: brl(soma('taxa')), tone: 'expense', hint: pct(soma('taxa')) }),
+        kpi({ label: 'Outras despesas', value: brl(soma('outras')), tone: 'expense', hint: pct(soma('outras')) || 'despesas acessórias da nota' })),
+      card({ title: 'Por fornecedor', desc: 'Quem cobra mais frete e taxa. Vale negociar com quem está no topo.' }, table([
+        { label: 'Fornecedor', render: (f) => h('b', {}, nomeF(f.fornecedor_id)) },
+        { label: 'Notas', render: (f) => num(f.notas), right: true },
+        { label: 'Compras', render: (f) => brl(f.compras), right: true },
+        { label: 'Frete', render: (f) => (f.frete ? `${brl(f.frete)} (${f.comFrete})` : '—'), right: true },
+        { label: 'Taxa boleto', render: (f) => (f.taxa ? `${brl(f.taxa)} (${f.comTaxa})` : '—'), right: true },
+        { label: 'Outras', render: (f) => (f.outras ? brl(f.outras) : '—'), right: true },
+        { label: '% sobre compras', render: (f) => (f.compras > 0 ? `${((f.frete + f.taxa + f.outras) / f.compras * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—'), right: true },
+      ], forns, { maxHeight: false, emptyText: 'Nenhuma nota neste mês.' })),
+      h('div', { style: { height: '14px' } }),
+      card({ title: 'Notas do mês', desc: 'Frete e outras despesas vêm do XML da nota. A taxa de boleto você informa aqui (ou cadastra no fornecedor, que já vem sugerida).' }, table([
+        { label: 'Entrada', render: (n) => dataBR(n.data_entrada) },
+        { label: 'Nota', render: (n) => h('div', {}, h('b', {}, n.numero || n.tipo_doc), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${nomeF(n.fornecedor_id)} · ${lojaNome(n.loja)}`)) },
+        { label: 'Valor', render: (n) => brl(n.valor_total), right: true },
+        { label: 'Frete', render: (n) => (n.c.frete ? brl(n.c.frete) : '—'), right: true },
+        { label: 'Taxa boleto', render: (n) => (n.c.taxa ? brl(n.c.taxa) : '—'), right: true },
+        { label: 'Outras', render: (n) => (n.c.outras ? brl(n.c.outras) : '—'), right: true },
+        { label: '', render: (n) => h('button', { class: 'btn ghost small', onClick: () => editarCustosNota(n, nomeF(n.fornecedor_id), carregar) }, 'Editar') },
+      ], vis, { maxHeight: false, emptyText: 'Nenhuma nota neste mês.' })));
+  }
+  await carregar();
+}
+
+export function editarCustosNota(n, fornNome, depois) {
+  const v = { frete: Number(n.frete || 0), taxa: Number(n.taxa_boleto || 0), outras: Number(n.outras_despesas || 0) };
+  const campo = (k) => input({ inputMode: 'decimal', placeholder: '0,00', value: v[k] ? String(v[k]).replace('.', ',') : '', onInput: (e) => { v[k] = parseNum(e.target.value); } });
+  const err = h('div');
+  let fechar;
+  fechar = drawer(`Frete e taxas – ${n.numero || n.tipo_doc || 'nota'}`, h('div', { class: 'form-stack' },
+    h('div', { class: 'muted' }, `${fornNome} · ${brl(n.valor_total)}`),
+    field('Frete (R$)', campo('frete')), field('Taxa de emissão de boleto (R$)', campo('taxa')), field('Outras despesas (R$)', campo('outras')),
+    h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Isto só registra quanto foi de frete e taxa. Não muda o valor da nota nem as contas a pagar.'),
+    err,
+    h('button', { class: 'btn', onClick: async () => {
+      err.replaceChildren();
+      try { ok(await sb.rpc('ajustar_custos_nota', { p_nota: n.id, p_frete: v.frete, p_taxa: v.taxa, p_outras: v.outras })); toast('Salvo.', 'ok'); fechar(); depois && depois(); }
+      catch (e) { err.append(alertBox(e.message)); }
+    } }, 'Salvar')));
+}
+
 // ---------------------------------------------------------------- PEDIDOS
 async function pedidos(area, cad) {
   let filtro = 'abertos';
@@ -104,7 +192,7 @@ async function pedidos(area, cad) {
   function desenhar(lista) {
     const abertos = lista.filter((p) => ['RASCUNHO', 'ENVIADO', 'RECEBIDO_PARCIAL'].includes(p.status));
     const vis = filtro === 'abertos' ? abertos : filtro === 'todos' ? lista : lista.filter((p) => p.status === filtro);
-    const total = (p) => p.pedido_compra_itens.reduce((s, i) => s + Number(i.quantidade) * (Number(i.preco_previsto) || 0), 0);
+    const total = (p) => p.pedido_compra_itens.reduce((s, i) => s + Number(i.quantidade) * (Number(i.preco_previsto) || 0), 0) + (Number(p.frete) || 0) + (Number(p.taxa_boleto) || 0);
     const mes = hojeISO().slice(0, 7);
     area.replaceChildren(
       h('div', { class: 'grid g4', style: { marginBottom: '14px' } },
@@ -147,9 +235,9 @@ function editarPedido(cad, ped, recarregar) {
       h('button', { class: 'icon-btn', type: 'button', onClick: () => { p.itens = p.itens.filter((x) => x !== it); desenhar(); } }, icon('trash')));
   }
   const totalEl = h('b');
-  const tot = () => { totalEl.textContent = brl(p.itens.reduce((s, i) => s + (Number(i.quantidade) || 0) * (Number(i.preco_previsto) || 0), 0)); };
+  const tot = () => { totalEl.textContent = brl(p.itens.reduce((s, i) => s + (Number(i.quantidade) || 0) * (Number(i.preco_previsto) || 0), 0) + (Number(p.frete) || 0) + (Number(p.taxa_boleto) || 0)); };
   function desenhar() {
-    const forn = select([{ value: '', label: 'Selecione' }, ...cad.forn.map((f) => ({ value: f.id, label: f.nome }))], { onChange: (e) => { p.fornecedor_id = Number(e.target.value) || null; } });
+    const forn = select([{ value: '', label: 'Selecione' }, ...cad.forn.map((f) => ({ value: f.id, label: f.nome }))], { onChange: (e) => { p.fornecedor_id = Number(e.target.value) || null; const f = cad.forn.find((x) => x.id === p.fornecedor_id); if (!p.taxa_boleto && Number(f?.taxa_boleto) > 0) { p.taxa_boleto = Number(f.taxa_boleto); desenhar(); } } });
     forn.value = p.fornecedor_id || '';
     const loja = select(LOJAS, { onChange: (e) => { p.loja = e.target.value; } }); loja.value = p.loja;
     const add = combo({ options: cad.ins.filter((i) => !p.itens.some((x) => x.insumo_id === i.id)).map((i) => ({ value: i.id, label: i.nome, sub: `${i.categoria || ''} · ${i.unidade}` })), placeholder: 'Adicionar insumo…',
@@ -160,8 +248,8 @@ function editarPedido(cad, ped, recarregar) {
       if (!p.fornecedor_id) return err.append(alertBox('Escolha o fornecedor.'));
       if (!p.itens.length || p.itens.some((i) => !(i.quantidade > 0))) return err.append(alertBox('Adicione itens com quantidade.'));
       try {
-        const cab = { loja: p.loja, fornecedor_id: p.fornecedor_id, data_pedido: p.data_pedido, previsao: p.previsao || null, emergencial: !!p.emergencial, observacao: p.observacao || null, status,
-          valor_previsto: p.itens.reduce((s, i) => s + i.quantidade * (i.preco_previsto || 0), 0) };
+        const cab = { loja: p.loja, fornecedor_id: p.fornecedor_id, data_pedido: p.data_pedido, previsao: p.previsao || null, emergencial: !!p.emergencial, observacao: p.observacao || null, status, frete: Number(p.frete) || 0, taxa_boleto: Number(p.taxa_boleto) || 0,
+          valor_previsto: p.itens.reduce((s, i) => s + i.quantidade * (i.preco_previsto || 0), 0) + (Number(p.frete) || 0) + (Number(p.taxa_boleto) || 0) };
         let id = p.id;
         if (id) ok(await sb.from('pedidos_compra').update(cab).eq('id', id));
         else { const r = ok(await sb.from('pedidos_compra').insert(cab).select('id').single()); id = r.id; ok(await sb.from('pedidos_compra').update({ numero: `PC-${String(id).padStart(4, '0')}` }).eq('id', id)); }
@@ -180,7 +268,10 @@ function editarPedido(cad, ped, recarregar) {
       h('label', { class: 'check-inline' }, h('input', { type: 'checkbox', checked: p.emergencial, onChange: (e) => { p.emergencial = e.target.checked; } }), 'Compra emergencial (fora da programação)'),
       h('div', { class: 'form-section-title' }, 'Itens'),
       ...p.itens.map(linhaItem), add,
-      h('div', { class: 'alert info', style: { justifyContent: 'space-between' } }, h('span', {}, 'Total previsto'), totalEl),
+      h('div', { class: 'form-row' },
+        field('Frete (R$)', input({ inputMode: 'decimal', placeholder: '0,00', value: p.frete ? String(p.frete).replace('.', ',') : '', onInput: (e) => { p.frete = parseNum(e.target.value); tot(); } })),
+        field('Taxa de boleto (R$)', input({ inputMode: 'decimal', placeholder: '0,00', value: p.taxa_boleto ? String(p.taxa_boleto).replace('.', ',') : '', onInput: (e) => { p.taxa_boleto = parseNum(e.target.value); tot(); } }))),
+      h('div', { class: 'alert info', style: { justifyContent: 'space-between' } }, h('span', {}, 'Total previsto (com frete e taxa)'), totalEl),
       field('Observação', input({ value: p.observacao || '', onInput: (e) => { p.observacao = e.target.value; } })),
       err,
       h('div', { class: 'form-row' },
@@ -303,6 +394,7 @@ async function fornecedores(area) {
       { key: 'forma_pagto', label: 'Forma de pagamento', tipo: 'select', opcoes: FORMAS, largura: 'meia' },
       { key: 'prazo_pagto', label: 'Prazo', placeholder: 'Ex.: 28 dias, semanal', largura: 'meia' },
       { key: 'pix', label: 'Chave PIX', largura: 'meia' },
+      { key: 'taxa_boleto', label: 'Taxa de boleto (R$)', tipo: 'money', largura: 'meia', placeholder: 'Ex.: 3,50 — sugerida nas notas novas' },
       { key: 'avaliacao', label: 'Avaliação', tipo: 'stars', largura: 'meia' },
       { key: 'ativo', label: 'Situação', tipo: 'bool', texto: 'Fornecedor ativo' },
       { key: 'observacao', label: 'Observações', tipo: 'textarea' },

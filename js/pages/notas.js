@@ -4,6 +4,7 @@ import { h, kpi, field, input, select, table, toast, loading, alertBox, icon, br
 import { pageHeader } from './_painel.js';
 import { drawer, ok, abrirArquivo } from '../crud.js';
 import { lerNFe } from '../nfe.js';
+import { custosNota, editarCustosNota } from './compras.js';
 
 const LOJAS = [{ value: 'VILLA', label: 'Villa Schlosser' }, { value: 'SOUZA_CRUZ', label: 'Souza Cruz' }];
 const lojaNome = (l) => (l === 'VILLA' ? 'Villa' : l === 'SOUZA_CRUZ' ? 'Souza Cruz' : '—');
@@ -251,6 +252,10 @@ export async function render(main) {
           ...[['Emissão', dataBR(n.data_emissao)], ['Loja', lojaNome(n.loja)], ['Valor total', brl(n.valor_total)], ['Origem', ORIGEM[n.origem] || n.origem], ['Chave', n.chave_acesso ? `…${n.chave_acesso.slice(-12)}` : '—'], ['Série', n.serie || '—']]
             .map(([k, v]) => h('div', { class: 'kv' }, h('span', { class: 'muted' }, k), h('span', {}, v)))),
         n.arquivo_url ? h('button', { class: 'btn ghost small', style: { alignSelf: 'flex-start' }, onClick: () => abrirArquivo('notas', n.arquivo_url) }, icon('camera'), 'Ver foto da nota') : null,
+        (() => { const c = custosNota({ ...n, nota_itens: itens }); return h('div', { class: 'alert info', style: { justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' } },
+          h('span', {}, `Frete ${brl(c.frete)} · Taxa de boleto ${brl(c.taxa)}${c.outras ? ` · Outras ${brl(c.outras)}` : ''}`),
+          h('button', { class: 'btn ghost small', onClick: () => editarCustosNota(n, forn.get(n.fornecedor_id) || '', async () => {
+            const r = ok(await sb.from('notas_fiscais').select('frete,taxa_boleto,outras_despesas').eq('id', n.id).single()); Object.assign(n, r); desenharNota(); }) }, 'Editar frete e taxa')); })(),
         ...quadroImpostos(n),
         h('div', { class: 'form-section-title' }, `Itens (${itens.length})`),
         itens.some((i) => !i.insumo_id && !i.estoque_lancado) ? h('div', { class: 'alert warn' }, 'Diga qual insumo é cada item. Use o "1 unidade = quantos?" quando a nota vem em caixa ou fardo (ex.: fardo com 5 kg → 5).') : null,
