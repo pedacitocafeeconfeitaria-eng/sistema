@@ -7,11 +7,12 @@ import { ok } from '../crud.js';
 const LOJAS = [{ value: '', label: 'As duas lojas' }, { value: 'VILLA', label: 'Villa Schlosser' }, { value: 'SOUZA_CRUZ', label: 'Souza Cruz' }];
 const lojaNome = (l) => (l === 'VILLA' ? 'Villa' : 'Souza Cruz');
 const num = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-const ontem = () => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); };
+const ontem = () => { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export async function render(main) {
   const hoje = hojeISO();
-  const st = { de: `${hoje.slice(0, 7)}-01`, ate: ontem() < `${hoje.slice(0, 7)}-01` ? hoje : ontem(), loja: '' };
+  // Vendas chegam no dia seguinte: mostra do dia 1º do mês de ontem até ontem (no dia 1º, o mês passado inteiro).
+  const st = { de: `${ontem().slice(0, 7)}-01`, ate: ontem(), loja: '' };
   pageHeader(main, { title: 'Vendas', sub: 'Faturamento, ticket médio e itens vendidos, importados do Raffinato todo dia' });
   const area = h('div', {}, loading());
   main.append(area);

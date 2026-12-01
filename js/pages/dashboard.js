@@ -6,7 +6,8 @@ import { calcSaldos } from './estoque-lista.js';
 
 export async function render(main, { session }) {
   const admin = session.user.areas.includes('financeiro');
-  const st = { preset: 'mes', loja: '' };
+  // No dia 1º o mês novo ainda não tem movimento: abre no mês passado (até ontem).
+  const st = { preset: new Date().getDate() === 1 ? 'mes-1' : 'mes', loja: '' };
   const nome = session.user.username.charAt(0).toUpperCase() + session.user.username.slice(1);
   const hora = new Date().getHours();
   pageHeader(main, { title: `${hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'}, ${nome}!`, sub: 'Resumo da Pedacito no período selecionado', onRefresh: () => carregar(true) });
