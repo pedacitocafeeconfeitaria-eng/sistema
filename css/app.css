@@ -512,3 +512,12 @@ table.dre .dre-total.final td:first-child { background: #2f3a32; }
 .kpi-value, .kpi.big .kpi-value { font-size: clamp(15px, 9.5cqi, 24px); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.2; }
 .kpi.big .kpi-value { font-size: clamp(17px, 11cqi, 30px); }
 .bar-row .name { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* Fotos de várias notas */
+.foto-lista { display: flex; flex-direction: column; gap: 10px; }
+.foto-grupo { border: 1px solid var(--line, #e5e5e5); border-radius: 10px; padding: 8px 10px; }
+.foto-grupo-tit { font-weight: 700; font-size: 13.5px; margin-bottom: 6px; }
+.foto-grupo-itens { display: flex; flex-wrap: wrap; gap: 10px; }
+.foto-item { width: 104px; display: flex; flex-direction: column; gap: 4px; }
+.foto-item img, .foto-pdf { width: 104px; height: 104px; object-fit: cover; border-radius: 8px; background: #f2f2f2; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #777; }
+.foto-acoes { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.foto-junto { display: flex; gap: 4px; align-items: center; cursor: pointer; }

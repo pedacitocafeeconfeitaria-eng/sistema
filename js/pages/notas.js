@@ -126,41 +126,68 @@ export async function render(main) {
       ], fotos, { maxHeight: false }));
   }
 
+  // Várias notas de uma vez: cada foto vira uma nota; "mesma nota da foto anterior" junta as páginas.
   function enviarFoto() {
-    let fechar; let arquivos = [];
-    const lista = h('div', { class: 'muted', style: { fontSize: '13px' } }, 'Nenhuma foto ainda.');
-    const mostra = () => { lista.replaceChildren(...(arquivos.length ? arquivos.map((f, i) => h('div', {}, `Página ${i + 1}: ${f.name}`)) : ['Nenhuma foto ainda.'])); };
-    const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'hidden', onChange: (e) => { arquivos.push(...e.target.files); e.target.value = ''; mostra(); } });
-    const galeria = h('input', { type: 'file', accept: 'image/*,.pdf', multiple: true, class: 'hidden', onChange: (e) => { arquivos.push(...e.target.files); e.target.value = ''; mostra(); } });
+    let fechar; const fotos = []; // { file, url, junto }
+    const grupos = () => { const g = []; fotos.forEach((f, i) => { if (i === 0 || !f.junto) g.push([f]); else g[g.length - 1].push(f); }); return g; };
+    const lista = h('div', { class: 'foto-lista' });
+    const resumo = h('div', { class: 'muted', style: { fontSize: '13px' } });
+    function mostra() {
+      const g = grupos();
+      resumo.textContent = fotos.length ? `${fotos.length} foto(s) → ${g.length} nota(s)` : 'Nenhuma foto ainda.';
+      enviar.textContent = g.length > 1 ? `Enviar ${g.length} notas para lançamento` : 'Enviar para lançamento';
+      let n = 0;
+      lista.replaceChildren(...g.map((grupo) => { n++; return h('div', { class: 'foto-grupo' },
+        h('div', { class: 'foto-grupo-tit' }, `Nota ${n}`, h('span', { class: 'muted' }, grupo.length > 1 ? ` · ${grupo.length} páginas` : '')),
+        h('div', { class: 'foto-grupo-itens' }, ...grupo.map((f, k) => { const i = fotos.indexOf(f); return h('div', { class: 'foto-item' },
+          f.url ? h('img', { src: f.url, alt: '' }) : h('div', { class: 'foto-pdf' }, 'PDF'),
+          h('div', { class: 'foto-acoes' },
+            i > 0 ? h('label', { class: 'foto-junto' }, h('input', { type: 'checkbox', checked: f.junto, onChange: (e) => { f.junto = e.target.checked; mostra(); } }), k > 0 ? 'Mesma nota' : 'Mesma nota da anterior') : null,
+            h('button', { class: 'link-btn danger-text', onClick: () => { if (f.url) URL.revokeObjectURL(f.url); fotos.splice(i, 1); if (fotos[0]) fotos[0].junto = false; mostra(); } }, 'Tirar'))); }))); }));
+    }
+    const adicionar = (files) => { for (const file of files) fotos.push({ file, url: /^image\//.test(file.type) ? URL.createObjectURL(file) : null, junto: false }); mostra(); };
+    const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'hidden', onChange: (e) => { adicionar([...e.target.files]); e.target.value = ''; } });
+    const galeria = h('input', { type: 'file', accept: 'image/*,.pdf', multiple: true, class: 'hidden', onChange: (e) => { adicionar([...e.target.files]); e.target.value = ''; } });
     const loja = select([{ value: '', label: 'Não sei (o Claude descobre pelo CNPJ)' }, ...LOJAS]);
     const obs = input({ placeholder: 'Ex.: chegou com 1 caixa faltando' });
     const enviar = h('button', { class: 'btn block', onClick: async () => {
-      if (!arquivos.length) return toast('Tire a foto da nota primeiro.', 'error');
-      enviar.disabled = true; enviar.textContent = 'Enviando...';
+      if (!fotos.length) return toast('Tire a foto da nota primeiro.', 'error');
+      const g = grupos(); let feitas = 0;
+      enviar.disabled = true;
       try {
-        const caminhos = [];
-        for (const f of arquivos) {
-          const img = await reduzirFoto(f);
-          const ext = img.type === 'application/pdf' ? 'pdf' : 'jpg';
-          const path = `fotos/${new Date().toISOString().slice(0, 10)}/${Date.now()}_${caminhos.length + 1}.${ext}`;
-          ok(await sb.storage.from('notas').upload(path, img, { contentType: img.type || 'image/jpeg' }));
-          caminhos.push(path);
+        for (const grupo of g) {
+          enviar.textContent = `Enviando nota ${feitas + 1} de ${g.length}...`;
+          const caminhos = [];
+          for (const f of grupo) {
+            const img = await reduzirFoto(f.file);
+            const ext = img.type === 'application/pdf' ? 'pdf' : 'jpg';
+            const path = `fotos/${new Date().toISOString().slice(0, 10)}/${Date.now()}_${feitas + 1}_${caminhos.length + 1}.${ext}`;
+            ok(await sb.storage.from('notas').upload(path, img, { contentType: img.type || 'image/jpeg' }));
+            caminhos.push(path);
+          }
+          ok(await sb.from('notas_fotos').insert({ arquivos: caminhos, loja: loja.value || null, observacao: obs.value.trim() || null }));
+          feitas++;
         }
-        ok(await sb.from('notas_fotos').insert({ arquivos: caminhos, loja: loja.value || null, observacao: obs.value.trim() || null }));
-        toast('Foto enviada. O Claude vai ler e lançar a nota.', 'ok'); fechar(); carregar();
-      } catch (e) { toast(e.message, 'error'); enviar.disabled = false; enviar.textContent = 'Enviar para lançamento'; }
+        fotos.forEach((f) => f.url && URL.revokeObjectURL(f.url));
+        toast(g.length > 1 ? `${g.length} notas enviadas. O Claude vai ler e lançar.` : 'Foto enviada. O Claude vai ler e lançar a nota.', 'ok'); fechar(); carregar();
+      } catch (e) {
+        toast(feitas ? `${feitas} de ${g.length} notas foram enviadas. Erro na nota ${feitas + 1}: ${e.message}` : e.message, 'error');
+        fotos.splice(0, g.slice(0, feitas).flat().length); if (fotos[0]) fotos[0].junto = false;
+        enviar.disabled = false; mostra(); if (feitas) carregar();
+      }
     } }, 'Enviar para lançamento');
     const corpo = h('div', { class: 'form-stack' },
-      h('p', { style: { margin: 0 } }, 'Fotografe a nota inteira, bem iluminada e sem cortar as bordas. Se tiver mais de uma página, tire uma foto de cada.'),
+      h('p', { style: { margin: 0 } }, 'Pode mandar várias notas de uma vez: cada foto vira uma nota. Se uma nota tiver mais de uma página, marque "Mesma nota" na foto da página seguinte.'),
       camera, galeria,
       h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-        h('button', { class: 'btn', onClick: () => camera.click() }, icon('camera'), arquivos.length ? 'Tirar mais uma' : 'Tirar foto'),
-        h('button', { class: 'btn ghost', onClick: () => galeria.click() }, icon('file'), 'Escolher da galeria')),
-      lista,
+        h('button', { class: 'btn', onClick: () => camera.click() }, icon('camera'), 'Tirar foto'),
+        h('button', { class: 'btn ghost', onClick: () => galeria.click() }, icon('file'), 'Escolher da galeria (várias)')),
+      resumo, lista,
       field('Loja', loja),
-      field('Observação (opcional)', obs),
+      field('Observação (opcional, vale para todas)', obs),
       enviar);
-    fechar = drawer('Foto da nota fiscal', corpo);
+    mostra();
+    fechar = drawer('Fotos de notas fiscais', corpo);
   }
 
   async function importarXML(arquivos) {
