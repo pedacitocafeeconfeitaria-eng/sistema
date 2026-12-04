@@ -1,5 +1,5 @@
 // Compras: pedidos (do rascunho ao recebimento), fornecedores, cotações e sugestão de compra.
-import { sb } from '../api.js';
+import { sb, carregarSessao } from '../api.js';
 import { h, card, kpi, field, input, select, table, toast, loading, alertBox, icon, brl, num, dataBR, hojeISO, combo, parseNum } from '../ui.js';
 import { pageHeader } from './_painel.js';
 import { paginaLista, drawer, ok, abas } from '../crud.js';
@@ -45,6 +45,35 @@ async function listaCompras(area) {
       desenhar();
     } catch (e) { area.replaceChildren(alertBox(e.message)); }
   }
+  // Adicionar item (gestão): fica fora do desenhar() para não perder o que está sendo digitado na atualização automática.
+  const LS_LOJA = 'pedacito.lista.loja';
+  let lojaNova = 'VILLA'; try { lojaNova = localStorage.getItem(LS_LOJA) || 'VILLA'; } catch (e) { /* */ }
+  let meuNome = null; carregarSessao().then((u) => { meuNome = u?.username || null; }).catch(() => {});
+  const dl = h('datalist', { id: 'lista-insumos' });
+  sb.from('insumos').select('nome').eq('ativo', true).order('nome').limit(2000).then(({ data }) => { dl.replaceChildren(...(data || []).map((i) => h('option', { value: i.nome }))); });
+  const itemIn = input({ placeholder: 'Ex.: Leite condensado', list: 'lista-insumos', autocomplete: 'off' });
+  const qtdIn = input({ placeholder: 'Ex.: 6 latas' });
+  const lojaNovaSel = select(LOJAS, { onChange: (e) => { lojaNova = e.target.value; try { localStorage.setItem(LS_LOJA, lojaNova); } catch (x) { /* */ } } });
+  lojaNovaSel.value = lojaNova;
+  const addBtn = h('button', { class: 'btn', onClick: () => adicionar() }, icon('plus'), 'Adicionar');
+  async function adicionar() {
+    const item = itemIn.value.trim();
+    if (!item) { itemIn.focus(); return toast('Escreva o item.', 'error'); }
+    addBtn.disabled = true;
+    try {
+      const novo = ok(await sb.from('lista_compras').insert({ loja: lojaNova, item, quantidade: qtdIn.value.trim() || null, pedido_por: meuNome }).select('*').single());
+      itens.unshift(novo); itemIn.value = ''; qtdIn.value = ''; itemIn.focus(); desenhar();
+      toast(`${item} adicionado na lista da ${lojaNome(lojaNova)}.`, 'ok');
+    } catch (e) { toast(e.message, 'error'); }
+    addBtn.disabled = false;
+  }
+  [itemIn, qtdIn].forEach((el) => el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); adicionar(); } }));
+  const cardNovo = card({ title: 'Adicionar item', desc: 'Entra na lista da loja escolhida, igual ao que a equipe pede pelo formulário.' },
+    dl,
+    h('div', { class: 'form-row', style: { alignItems: 'flex-end', flexWrap: 'wrap' } },
+      field('Item', itemIn), field('Quantidade', qtdIn), field('Loja', lojaNovaSel),
+      h('div', { class: 'field' }, addBtn)));
+
   let fone = ''; try { fone = localStorage.getItem(LS_FONE) || ''; } catch (e) { /* sem storage */ }
   const foneIn = input({ type: 'tel', placeholder: '(47) 99999-9999', value: fone, onInput: (e) => { fone = e.target.value; try { localStorage.setItem(LS_FONE, fone); } catch (x) { /* */ } } });
 
@@ -74,6 +103,8 @@ async function listaCompras(area) {
         kpi({ label: 'Villa', value: num(pend.filter((i) => i.loja === 'VILLA').length) }),
         kpi({ label: 'Souza Cruz', value: num(pend.filter((i) => i.loja === 'SOUZA_CRUZ').length) }),
         kpi({ label: 'Comprados (3 dias)', value: num(comp.length), tone: 'revenue' })),
+      cardNovo,
+      h('div', { style: { height: '14px' } }),
       card({ title: 'Enviar para o comprador', desc: 'Manda os itens pendentes, separados por loja, no WhatsApp.' },
         h('div', { class: 'form-row', style: { alignItems: 'flex-end', flexWrap: 'wrap' } },
           field('Loja', (() => { const s = select([{ value: 'TODAS', label: 'As duas lojas' }, ...LOJAS], { onChange: (e) => { loja = e.target.value; desenhar(); } }); s.value = loja; return s; })()),
@@ -89,7 +120,7 @@ async function listaCompras(area) {
         pend.length || comp.length ? h('div', { class: 'form-stack', style: { gap: '8px' } }, [...pend, ...comp].map(linha)) : h('div', { class: 'muted' }, 'Nenhum item na lista.')));
   }
   await carregar();
-  const timer = setInterval(() => { if (!document.body.contains(area)) return clearInterval(timer); if (!document.hidden) carregar(); }, 20000);
+  const timer = setInterval(() => { if (!document.body.contains(area)) return clearInterval(timer); if (!document.hidden && !cardNovo.contains(document.activeElement)) carregar(); }, 20000);
 }
 
 // ---------------------------------------------------------------- FRETE E TAXAS
