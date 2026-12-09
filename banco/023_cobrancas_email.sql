@@ -15,7 +15,7 @@
 --      referencia?, descricao_padrao?, fixo?: {descricao, categoria, subcategoria, forma}, obs_extra?, aguardar_nota?, teste?}
 -- Quem pode: administrador, quem edita o Financeiro ou quem edita Notas fiscais (o usuário robô).
 
-insert into config (chave, valor) values ('credor_lojas', '{"ACIBR": "SOUZA_CRUZ"}'::jsonb)
+insert into config (chave, valor) values ('credor_lojas', '{"ACIBR": "SOUZA_CRUZ", "PORTOSEG": "VILLA"}'::jsonb)
 on conflict (chave) do update set valor = config.valor || excluded.valor;
 
 create or replace function registrar_cobranca(p jsonb) returns jsonb
