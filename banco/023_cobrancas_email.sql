@@ -2,7 +2,8 @@
 --
 -- registrar_cobranca(p) lança UMA cobrança como conta a pagar PENDENTE, com as mesmas regras da
 -- Parte A3 da tarefa "Notas do e-mail e fotos para o sistema":
---   * loja: a que a própria cobrança nomeia (p.loja_texto) ou, senão, pelo CNPJ do pagador no mapa cnpj_lojas;
+--   * loja: a que a própria cobrança nomeia (p.loja_texto) ou, senão, pelo CNPJ do pagador no mapa cnpj_lojas,
+--     ou pela loja fixa do credor (config credor_lojas, pelo termo);
 --     sem como saber, não lança e devolve {loja_desconhecida: true};
 --   * não duplica: recusa se o código do documento ou (e-mail + valor) já estiverem na observação de algum
 --     lançamento, ou se já existir despesa da mesma loja com o mesmo valor e vencimento até 10 dias de diferença;
@@ -13,6 +14,9 @@
 -- p = {email_id, codigo?, credor, termo?, cnpj_credor?, loja_texto?, cnpjs?: [..], valor, vencimento (AAAA-MM-DD),
 --      referencia?, descricao_padrao?, fixo?: {descricao, categoria, subcategoria, forma}, obs_extra?, aguardar_nota?, teste?}
 -- Quem pode: administrador, quem edita o Financeiro ou quem edita Notas fiscais (o usuário robô).
+
+insert into config (chave, valor) values ('credor_lojas', '{"ACIBR": "SOUZA_CRUZ"}'::jsonb)
+on conflict (chave) do update set valor = config.valor || excluded.valor;
 
 create or replace function registrar_cobranca(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -39,6 +43,10 @@ begin
     select mapa->>regexp_replace(c, '\D', '', 'g') into v_loja
       from jsonb_array_elements_text(coalesce(p->'cnpjs', '[]')) c
      where mapa ? regexp_replace(c, '\D', '', 'g') limit 1;
+  end if;
+  -- credor que nunca diz a unidade: loja fixa combinada com o Leonardo (config credor_lojas, ex.: ACIBR → Souza Cruz)
+  if v_loja is null and nullif(trim(p->>'termo'), '') is not null then
+    select valor->>upper(trim(p->>'termo')) into v_loja from config where chave = 'credor_lojas';
   end if;
   if v_loja is null then return jsonb_build_object('ok', false, 'loja_desconhecida', true); end if;
 
