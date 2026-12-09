@@ -11,7 +11,7 @@
 --   * nunca lança como PAGO. Com p.teste = true só devolve o que faria, sem gravar.
 --
 -- p = {email_id, codigo?, credor, termo?, cnpj_credor?, loja_texto?, cnpjs?: [..], valor, vencimento (AAAA-MM-DD),
---      referencia?, descricao_padrao?, fixo?: {descricao, categoria, subcategoria, forma}, obs_extra?, teste?}
+--      referencia?, descricao_padrao?, fixo?: {descricao, categoria, subcategoria, forma}, obs_extra?, aguardar_nota?, teste?}
 -- Quem pode: administrador, quem edita o Financeiro ou quem edita Notas fiscais (o usuário robô).
 
 create or replace function registrar_cobranca(p jsonb) returns jsonb
@@ -64,6 +64,12 @@ begin
   if ant.categoria is null and v_termo is not null and length(v_termo) >= 4 then
     select descricao, categoria, subcategoria, forma_pagamento, origem into ant from lancamentos
      where tipo = 'DESPESA' and upper(descricao) like v_termo || '%' order by vencimento desc, id desc limit 1;
+  end if;
+
+  -- Boleto de fornecedor que costuma mandar NF-e: nas primeiras 48 h espera a nota chegar (a conta sai dela),
+  -- para não lançar duas vezes. Depois disso, entra pelo boleto mesmo.
+  if coalesce((p->>'aguardar_nota')::boolean, false) and ant.origem = 'nota' then
+    return jsonb_build_object('ok', false, 'aguardando_nota', true, 'loja', v_loja);
   end if;
 
   if p ? 'fixo' then
