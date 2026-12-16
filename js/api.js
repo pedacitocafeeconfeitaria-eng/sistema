@@ -71,7 +71,7 @@ const ROTAS = {
   },
   'POST /api/public/acesso': async (b) => {
     const c = String(b.codigo || '').trim();
-    await rpc('form_equipe', { p_codigo: c, p_loja: null }).catch(() => { throw erro('Código incorreto.', 401); });
+    await rpc('form_equipe', { p_codigo: c, p_loja: null }).catch(() => { throw erro('Este não é o código da equipe. Aqui vai o código da loja, que é igual para todos. O seu PIN pessoal é pedido na próxima tela.', 401); });
     codigoEquipe.set(c);
     return { ok: true };
   },
