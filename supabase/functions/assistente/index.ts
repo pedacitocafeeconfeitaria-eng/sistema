@@ -237,7 +237,8 @@ async function modelos(key: string) {
       .sort((a: string, b: string) => (ver(b) - ver(a)) || (/lite/.test(a) ? 1 : 0) - (/lite/.test(b) ? 1 : 0) || (/preview/.test(a) ? 1 : 0) - (/preview/.test(b) ? 1 : 0))
       .forEach((n: string) => lista.push(n));
   } catch { /* segue com os apelidos */ }
-  candidatos = [...new Set([pref, ...lista.filter((n) => !/lite/.test(n)).slice(0, 3), 'gemini-flash-latest', ...lista.filter((n) => /lite/.test(n)).slice(0, 2), 'gemini-flash-lite-latest'].filter(Boolean) as string[])];
+  // 'gemini-flash-latest' (o Flash estável) primeiro: os mais novos vivem lotados na faixa grátis
+  candidatos = [...new Set([pref, 'gemini-flash-latest', ...lista.filter((n) => /lite/.test(n)).slice(0, 1), ...lista.filter((n) => !/lite/.test(n)).slice(0, 2), 'gemini-flash-lite-latest'].filter(Boolean) as string[])];
   return candidatos;
 }
 let preferido = 0; // índice do último modelo que respondeu
@@ -284,7 +285,7 @@ Deno.serve(async (req) => {
       for (;;) {
         try {
           r = await fetch(`${API}/models/${mdl}:generateContent?key=${key}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(40000),
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000),
             body: JSON.stringify({ systemInstruction: { parts: [{ text: SISTEMA() }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3 } }),
           });
           out = await r.json().catch(() => ({}));
