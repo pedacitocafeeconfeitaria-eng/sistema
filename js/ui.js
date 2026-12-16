@@ -87,10 +87,10 @@ export const icons = {
 };
 export const icon = (name) => svg(icons[name] || icons.cake);
 
+// Logo oficial (arquivo "LOGO PEDACITO.pdf", versão com o bolo): branca sobre fundo escuro, verde-escura sobre fundo claro.
 export function brand({ light = true } = {}) {
-  return h('a', { class: 'brand', href: '/', 'data-link': true, style: { color: light ? '#fff' : 'var(--ink)' } },
-    h('div', { class: 'brand-mark', style: { color: '#fff' } }, icon('cake')),
-    h('div', {}, h('div', { class: 'brand-name' }, 'Pedacito'), h('div', { class: 'brand-sub' }, 'Café e Confeitaria')));
+  return h('a', { class: 'brand', href: '/', 'data-link': true, 'aria-label': 'Pedacito Café e Confeitaria' },
+    h('img', { class: 'brand-logo', src: light ? 'img/logo-branca.png' : 'img/logo-escura.png', alt: 'Pedacito Café e Confeitaria' }));
 }
 
 // ---------- Feedback ----------

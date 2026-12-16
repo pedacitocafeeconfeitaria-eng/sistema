@@ -200,7 +200,7 @@ function shell(path, main) {
   limparSinos();
   const iniciais = session.user.username.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   const sidebar = h('aside', { class: 'sidebar' },
-    h('div', { class: 'sidebar-brand' }, brand(), session.user.role !== 'pendente' ? sino({ claro: true }) : null),
+    h('div', { class: 'sidebar-brand' }, brand()),
     h('div', { class: 'sidebar-scroll' }, grupos,
       h('nav', { class: 'nav-group' }, h('div', { class: 'nav-title' }, 'Lojas'),
         h('a', { class: 'nav-link', href: '/', 'data-link': true }, icon('clipboard'), 'Formulários da equipe'),
@@ -213,7 +213,20 @@ function shell(path, main) {
   sidebar.addEventListener('click', (e) => { if (e.target.closest('a')) menu(false); });
   const mobile = h('div', { class: 'mobile-bar' }, brand(), h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, session.user.role !== 'pendente' ? sino() : null, h('button', { onClick: (e) => { e.stopPropagation(); menu(!el.classList.contains('nav-open')); }, 'aria-label': 'Menu' }, icon('menu'))));
   // com o menu aberto no celular, tocar fora dele fecha
-  const conteudo = h('div', { class: 'content' }, mobile, main);
+  // Barra do topo (computador): onde você está, data e avisos
+  let grupoAtual = ''; let paginaAtual = '';
+  for (const [titulo, itens] of NAV) for (const n of itens) {
+    const sub = n.sub && n.sub.find(([, href]) => href === path);
+    if (path === n.href || sub) { grupoAtual = titulo; paginaAtual = sub && sub[0] !== n.label && n.sub.length > 1 ? `${n.label} · ${sub[0]}` : n.label; }
+  }
+  const hojeTxt = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const cabecalho = h('header', { class: 'app-header' },
+    h('div', { class: 'app-crumbs' }, grupoAtual ? h('span', { class: 'muted' }, grupoAtual) : null, grupoAtual ? h('span', { class: 'muted', 'aria-hidden': 'true' }, '/') : null, h('b', {}, paginaAtual || 'Gestão')),
+    h('div', { class: 'app-header-acoes' },
+      h('span', { class: 'app-data' }, hojeTxt.charAt(0).toUpperCase() + hojeTxt.slice(1)),
+      session.user.role !== 'pendente' ? sino() : null,
+      h('div', { class: 'app-user' }, h('div', { class: 'avatar' }, iniciais), h('div', {}, h('div', { class: 'who' }, session.user.username), h('div', { class: 'role' }, session.user.label)))));
+  const conteudo = h('div', { class: 'content' }, mobile, cabecalho, main);
   conteudo.addEventListener('click', (e) => { if (el.classList.contains('nav-open')) { e.preventDefault(); e.stopPropagation(); menu(false); } }, true);
   el.append(sidebar, conteudo);
   return el;
