@@ -319,7 +319,7 @@ export async function carregarSessao() {
   const perfil = ok(await sb.from('perfis').select('*').eq('user_id', session.user.id).maybeSingle());
   const base = { email: session.user.email, username: perfil?.nome || session.user.email.split('@')[0] };
   if (!perfil || !perfil.ativo) return { ...base, label: 'Aguardando liberação', role: 'pendente', areas: [] };
-  if (perfil.funcao_id === 'admin') return { ...base, label: 'Administrador', role: 'admin', areas: TODAS };
+  if (perfil.funcao_id === 'admin') return { ...base, label: 'Administrador', role: 'admin', areas: [...TODAS, 'assistente'] }; // assistente IA: só admin
   const mods = (await rpc('minhas_areas')).map((m) => m.modulo);
   const areas = new Set(mods.filter((m) => TODAS.includes(m)));
   if (mods.includes('producao') || mods.includes('desperdicio')) areas.add('operacao');

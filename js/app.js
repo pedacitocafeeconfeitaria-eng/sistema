@@ -35,6 +35,7 @@ const GESTAO = [
   { re: /^\/gestao\/financeiro\/(villa|souza-cruz|grupo)$/, area: 'financeiro', load: () => import('./pages/financeiro.js') },
   { re: /^\/gestao\/dre$/, area: 'financeiro', load: () => import('./pages/dre.js') },
   { re: /^\/gestao\/atividades$/, area: 'dashboard', load: () => import('./pages/atividades.js') },
+  { re: /^\/gestao\/assistente$/, area: 'assistente', load: () => import('./pages/assistente.js') },
   { re: /^\/gestao\/encomendas$/, area: 'encomendas', load: () => import('./pages/encomendas.js') },
   { re: /^\/gestao\/projecoes$/, area: 'projecoes', load: () => import('./pages/projecoes.js') },
   { re: /^\/gestao\/operacao\/(producao|desperdicio|ambos)$/, area: 'operacao', load: () => import('./pages/operacao.js') },
@@ -55,6 +56,7 @@ const NAV = [
   ['Visão geral', [
     { area: 'dashboard', label: 'Painel', icon: 'home', href: '/gestao' },
     { area: 'dashboard', label: 'Atividades', icon: 'bell', href: '/gestao/atividades' },
+    { area: 'assistente', label: 'Assistente IA', icon: 'sparkle', href: '/gestao/assistente' },
   ]],
   ['Operação', [
     { area: 'operacao', label: 'Produção e perdas', icon: 'chef', href: '/gestao/operacao/ambos', sub: [['Visão geral', '/gestao/operacao/ambos'], ['Produção', '/gestao/operacao/producao'], ['Desperdício', '/gestao/operacao/desperdicio']] },
