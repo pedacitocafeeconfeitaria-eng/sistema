@@ -220,23 +220,27 @@ Referências de food service: CMV saudável entre 28% e 35% da receita; folha en
 Sugestão de compra: consumo médio diário × dias até a próxima entrega + estoque mínimo − saldo atual.
 Se receber uma foto (caderno, nota, lista), leia o conteúdo com atenção e transcreva/organize o que for pedido.`;
 
-async function modelo(key: string) {
-  if (modeloEscolhido) return modeloEscolhido;
+// Lista de modelos Flash (do mais novo para o mais antigo). Se um estiver lotado, tenta o próximo.
+let candidatos: string[] | null = null;
+async function modelos(key: string) {
+  if (candidatos) return candidatos;
   const pref = Deno.env.get('GEMINI_MODEL');
-  if (pref) return (modeloEscolhido = pref);
-  // escolhe o Flash mais novo disponível para a chave
+  const lista: string[] = [];
   try {
-    const r = await fetch(`${API}/models?pageSize=200&key=${key}`);
+    const r = await fetch(`${API}/models?pageSize=300&key=${key}`);
     const { models = [] } = await r.json();
-    const flash = models
+    const ver = (n: string) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || '0');
+    models
       .filter((m: any) => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map((m: any) => m.name.replace('models/', ''))
-      .filter((n: string) => /^gemini-[\d.]+-flash$/.test(n))
-      .sort((a: string, b: string) => parseFloat(b.split('-')[1]) - parseFloat(a.split('-')[1]));
-    modeloEscolhido = flash[0] || 'gemini-flash-latest';
-  } catch { modeloEscolhido = 'gemini-flash-latest'; }
-  return modeloEscolhido;
+      .map((m: any) => String(m.name).replace('models/', ''))
+      .filter((n: string) => /flash/.test(n) && !/image|tts|audio|live|embed|thinking|exp|computer/.test(n))
+      .sort((a: string, b: string) => (ver(b) - ver(a)) || (/lite/.test(a) ? 1 : 0) - (/lite/.test(b) ? 1 : 0) || (/preview/.test(a) ? 1 : 0) - (/preview/.test(b) ? 1 : 0))
+      .forEach((n: string) => lista.push(n));
+  } catch { /* segue com os apelidos */ }
+  candidatos = [...new Set([pref, ...lista.filter((n) => !/lite/.test(n)).slice(0, 3), 'gemini-flash-latest', ...lista.filter((n) => /lite/.test(n)).slice(0, 2), 'gemini-flash-lite-latest'].filter(Boolean) as string[])];
+  return candidatos;
 }
+let preferido = 0; // índice do último modelo que respondeu
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -260,18 +264,25 @@ Deno.serve(async (req) => {
       ],
     }));
     const usadas: string[] = [];
-    let mdl = await modelo(key);
+    const lista = await modelos(key);
+    let idx = preferido; let mdl = lista[idx];
     for (let volta = 0; volta < 8; volta++) {
-      const r = await fetch(`${API}/models/${mdl}:generateContent?key=${key}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: SISTEMA() }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3 } }),
-      });
-      const out = await r.json();
-      if (!r.ok) {
-        if (r.status === 404 && volta === 0 && mdl !== 'gemini-flash-latest') { modeloEscolhido = mdl = 'gemini-flash-latest'; volta--; continue; }
-        const msg = out?.error?.message || `Erro ${r.status}`;
-        return json({ erro: r.status === 429 ? 'O limite grátis do Gemini foi atingido por agora. Tente de novo em alguns minutos.' : `Gemini: ${msg}` }, 502);
+      let r: Response; let out: any;
+      for (;;) {
+        r = await fetch(`${API}/models/${mdl}:generateContent?key=${key}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: SISTEMA() }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3 } }),
+        });
+        out = await r.json().catch(() => ({}));
+        // lotado, fora do ar, sem cota ou inexistente: tenta o próximo modelo
+        if (!r.ok && [404, 429, 500, 503].includes(r.status) && idx + 1 < lista.length) { idx++; mdl = lista[idx]; continue; }
+        break;
       }
+      if (!r.ok) {
+        const msg = out?.error?.message || `Erro ${r.status}`;
+        return json({ erro: r.status === 429 ? 'O limite grátis do Gemini foi atingido por agora. Tente de novo em alguns minutos.' : r.status === 503 ? 'O Gemini está sobrecarregado agora. Tente de novo em um minuto.' : `Gemini: ${msg}`, modelos: lista }, 502);
+      }
+      preferido = idx;
       const cand = out.candidates?.[0]?.content;
       if (!cand) return json({ erro: 'O Gemini não respondeu. Tente reformular a pergunta.' }, 502);
       const chamadas = (cand.parts || []).filter((p: any) => p.functionCall);
