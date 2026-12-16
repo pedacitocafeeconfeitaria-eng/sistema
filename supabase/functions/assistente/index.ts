@@ -255,6 +255,19 @@ Deno.serve(async (req) => {
     if (eAdm || admin !== true) return json({ erro: 'O assistente é só para administradores.' }, 403);
 
     const body = await req.json();
+    if (body.diag) {
+      // diagnóstico: quais modelos a chave enxerga e quanto cada um demora para um "oi"
+      const lista = await modelos(key); const teste = [];
+      for (const m of lista.slice(0, 6)) {
+        const t0 = Date.now();
+        try {
+          const r = await fetch(`${API}/models/${m}:generateContent?key=${key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Responda só: ok' }] }] }) });
+          const o = await r.json().catch(() => ({}));
+          teste.push({ m, status: r.status, ms: Date.now() - t0, msg: o?.error?.message?.slice(0, 120) });
+        } catch (e) { teste.push({ m, erro: String(e).slice(0, 80), ms: Date.now() - t0 }); }
+      }
+      return json({ modelos: lista, teste });
+    }
     // mensagens: [{ papel: 'user'|'model', texto, imagens?: [{ mime, base64 }] }]
     const contents: any[] = (body.mensagens || []).slice(-20).map((m: any) => ({
       role: m.papel === 'model' ? 'model' : 'user',
@@ -269,11 +282,13 @@ Deno.serve(async (req) => {
     for (let volta = 0; volta < 8; volta++) {
       let r: Response; let out: any;
       for (;;) {
-        r = await fetch(`${API}/models/${mdl}:generateContent?key=${key}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: SISTEMA() }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3 } }),
-        });
-        out = await r.json().catch(() => ({}));
+        try {
+          r = await fetch(`${API}/models/${mdl}:generateContent?key=${key}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(40000),
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: SISTEMA() }] }, contents, tools: TOOLS, generationConfig: { temperature: 0.3 } }),
+          });
+          out = await r.json().catch(() => ({}));
+        } catch { r = new Response(null, { status: 503 }); out = { error: { message: 'demorou demais' } }; }
         // lotado, fora do ar, sem cota ou inexistente: tenta o próximo modelo
         if (!r.ok && [404, 429, 500, 503].includes(r.status) && idx + 1 < lista.length) { idx++; mdl = lista[idx]; continue; }
         break;
