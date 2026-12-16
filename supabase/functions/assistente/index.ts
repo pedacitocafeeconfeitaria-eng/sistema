@@ -244,7 +244,9 @@ Deno.serve(async (req) => {
     const key = Deno.env.get('GEMINI_API_KEY');
     if (!key) return json({ erro: 'A chave do Gemini ainda não foi configurada no Supabase.' }, 500);
     const auth = req.headers.get('Authorization') || '';
-    const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+    // chave publicável (a mesma do navegador): quem decide o acesso é o login de quem pergunta
+    const pub = Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY') || 'sb_publishable_TZSk5oqSDbrctX3JOcI0aw_LJ3yMRqL';
+    const sb = createClient(Deno.env.get('SUPABASE_URL') || 'https://ntyabaimgkgligqhhvfx.supabase.co', pub, { global: { headers: { Authorization: auth } } });
     const { data: admin, error: eAdm } = await sb.rpc('eu_admin');
     if (eAdm || admin !== true) return json({ erro: 'O assistente é só para administradores.' }, 403);
 
