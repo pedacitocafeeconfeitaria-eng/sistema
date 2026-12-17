@@ -727,3 +727,19 @@ body { background: var(--cream); color: var(--ink); }
   .input.contagem-campo { font-size: 16px; }
   .contagem-nome { font-size: 13.5px; }
 }
+
+/* ---------- Cozinha: linhas de 3 campos e dia da semana junto da data ---------- */
+.form-row.cz-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cz-dia { font-weight: 500; color: var(--muted); margin-left: 4px; }
+.cz-dia::before { content: '\00B7  '; }
+.cz-obs-btn { align-self: flex-start; font-size: 13.5px; color: var(--sage-700); font-weight: 600; padding: 2px 0; }
+@media (max-width: 640px) {
+  .form-row.cz-row3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .form-row.cz-row3 > :last-child { grid-column: 1 / -1; }
+}
+
+/* ---------- PC: cabeçalho das tabelas longas fica visível ao rolar ---------- */
+@media (min-width: 901px) {
+  .card > .table-wrap:not(.scroll-y) { max-height: calc(100vh - 170px); overflow: auto; }
+  .card > .table-wrap:not(.scroll-y) .tbl th { z-index: 2; }
+}
