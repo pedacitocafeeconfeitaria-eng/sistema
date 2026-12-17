@@ -3,6 +3,7 @@
 import { sb } from '../api.js';
 import { h, brand, field, input, alertBox } from '../ui.js';
 import { refreshSession, rotaQuery } from '../app.js';
+import { situacao2fa, confirmarCodigo, marcarAtividade } from '../seguranca.js';
 
 export async function render(root, { navigate }) {
   const next = rotaQuery().get('next') || '/gestao';
@@ -25,8 +26,9 @@ export async function render(root, { navigate }) {
         if (modo === 'entrar') {
           const { error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
           if (error) throw new Error(/Invalid login/i.test(error.message) ? 'E-mail ou senha incorretos.' : /not confirmed/i.test(error.message) ? 'Confirme seu e-mail pelo link que enviamos antes de entrar.' : error.message);
-          await refreshSession();
-          navigate(next.startsWith('/gestao') ? next : '/gestao', true);
+          marcarAtividade();
+          if ((await situacao2fa().catch(() => ({}))).precisaCodigo) return pedirCodigo();
+          await entrar();
         } else if (modo === 'criar') {
           const { data, error } = await sb.auth.signUp({ email: email.value.trim(), password: pass.value,
             options: { data: { nome: nome.value.trim() }, emailRedirectTo: location.origin + location.pathname + '#/gestao' } });
@@ -64,5 +66,32 @@ export async function render(root, { navigate }) {
         h('a', { href: '/', 'data-link': true }, 'Voltar ao início')));
     (modo === 'criar' ? nome : email).focus();
   }
+  async function entrar() {
+    await refreshSession();
+    navigate(next.startsWith('/gestao') ? next : '/gestao', true);
+  }
+
+  // Segunda etapa: código de 6 dígitos do aplicativo autenticador
+  function pedirCodigo() {
+    const err = h('div');
+    const cod = input({ inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, placeholder: '000000', required: true, style: { letterSpacing: '6px', fontSize: '20px', textAlign: 'center' } });
+    const btn = h('button', { class: 'btn block', type: 'submit' }, 'Confirmar');
+    const form = h('form', { class: 'form-stack', onSubmit: async (e) => {
+      e.preventDefault(); err.replaceChildren(); btn.disabled = true;
+      try { await confirmarCodigo(cod.value); marcarAtividade(); await entrar(); } catch (ex) { err.append(alertBox(ex.message)); btn.disabled = false; cod.select(); }
+    } }, field('Código do aplicativo autenticador', cod), err, btn);
+    card.replaceChildren(
+      h('div', { style: { display: 'flex', justifyContent: 'center', marginBottom: '18px' } }, brand({ light: false })),
+      h('h1', { style: { fontSize: '21px', textAlign: 'center' } }, 'Verificação em duas etapas'),
+      h('p', { class: 'muted', style: { textAlign: 'center', margin: '6px 0 22px', fontSize: '14px' } }, 'Abra o aplicativo autenticador no celular e digite o código de 6 dígitos da Pedacito.'),
+      form,
+      h('p', { class: 'muted', style: { textAlign: 'center', fontSize: '13px', marginTop: '18px' } },
+        h('a', { href: '#', onClick: async (e) => { e.preventDefault(); await sb.auth.signOut(); modo = 'entrar'; desenhar(); } }, 'Entrar com outra conta')));
+    cod.focus();
+  }
+
+  // Já entrou com a senha mas falta o código (ex.: reabriu o app): vai direto para a segunda etapa
+  const { data: atual } = await sb.auth.getSession();
+  if (atual.session && (await situacao2fa().catch(() => ({}))).precisaCodigo) return pedirCodigo();
   desenhar();
 }

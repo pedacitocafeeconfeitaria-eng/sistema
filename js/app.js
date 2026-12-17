@@ -2,6 +2,7 @@
 import { api, clearMemo, sb, carregarSessao } from './api.js';
 import { h, icon, brand, destroyCharts, alertBox, loading, toast } from './ui.js';
 import { iniciarNotificacoes, pararNotificacoes, sino, limparSinos } from './notificacoes.js';
+import { situacao2fa, vigiarInatividade, inativoDemais, marcarAtividade } from './seguranca.js';
 
 const root = document.getElementById('app');
 export const session = { user: null };
@@ -50,6 +51,7 @@ const GESTAO = [
   { re: /^\/gestao\/contratos$/, area: 'contratos', load: () => import('./pages/contratos.js') },
   { re: /^\/gestao\/denuncias$/, area: 'denuncias', load: () => import('./pages/denuncias.js') },
   { re: /^\/gestao\/config$/, area: 'config', load: () => import('./pages/config.js') },
+  { re: /^\/gestao\/seguranca$/, area: 'conta', load: () => import('./pages/seguranca.js') },
 ];
 
 const NAV = [
@@ -83,6 +85,7 @@ const NAV = [
   ]],
   ['Sistema', [
     { area: 'config', label: 'Configurações', icon: 'gear', href: '/gestao/config' },
+    { area: 'conta', label: 'Segurança da conta', icon: 'shield', href: '/gestao/seguranca' },
   ]],
 ];
 
@@ -117,8 +120,24 @@ async function instalarApp() {
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') { session.user = null; clearMemo(); pararNotificacoes(); } });
 
 export async function refreshSession() {
-  session.user = await carregarSessao();
+  // muito tempo parado neste aparelho: encerra a sessão da gestão antes de abrir qualquer dado
+  if (inativoDemais()) { await sb.auth.signOut().catch(() => {}); session.user = null; return; }
+  const user = await carregarSessao();
+  if (user && user.role !== 'pendente') {
+    const sit = await situacao2fa().catch(() => ({}));
+    if (sit.precisaCodigo) { session.user = null; return; } // senha certa, falta o código do autenticador
+    if (sit.precisaAtivar) user.areas = ['conta'];
+    user.precisaAtivar2fa = !!sit.precisaAtivar;
+  }
+  if (user) marcarAtividade();
+  session.user = user;
 }
+
+vigiarInatividade(async () => {
+  await sb.auth.signOut().catch(() => {});
+  session.user = null; clearMemo();
+  if (rotaAtual().startsWith('/gestao')) { toast('Sessão encerrada por inatividade. Entre de novo.', ''); navigate('/login', true); }
+});
 
 export async function logout() {
   await sb.auth.signOut();
@@ -172,6 +191,7 @@ async function render() {
   root.replaceChildren(shell(path, main));
   if (!route) { main.append(alertBox('Página não encontrada.')); return; }
   if (session.user.role === 'pendente') { main.append(alertBox(`Sua conta (${session.user.email}) foi criada e está aguardando o administrador liberar o acesso.`, 'warn')); return; }
+  if (session.user.precisaAtivar2fa && route.area !== 'conta') return navigate('/gestao/seguranca', true);
   if (!session.user.areas.includes(route.area)) { main.append(alertBox('Seu usuário não tem acesso a esta área.', 'warn')); return; }
   main.append(loading('Abrindo...'));
   const mod = await route.load();

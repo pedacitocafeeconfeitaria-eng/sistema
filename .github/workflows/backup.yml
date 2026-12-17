@@ -1,0 +1,56 @@
+# Backup diário do banco (Supabase) — roda todo dia às 3h17 (Brasília) e também pelo botão "Run workflow".
+# O arquivo sai CRIPTOGRAFADO (este repositório é público): só abre com a senha guardada em BACKUP_SENHA.
+# Segredos necessários (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL  → endereço "Session pooler" do Supabase (Connect > Session pooler), com a senha do banco
+#   BACKUP_SENHA     → uma senha longa só para os backups (guarde num lugar seguro: sem ela o backup não abre)
+name: Backup diário do banco
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Conferir segredos
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$SENHA" ]; then
+            echo "::error::Faltam os segredos SUPABASE_DB_URL e/ou BACKUP_SENHA (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - name: Instalar pg_dump 17
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Gerar backup criptografado
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          SENHA: ${{ secrets.BACKUP_SENHA }}
+        run: |
+          set -euo pipefail
+          ARQ="pedacito-banco-$(TZ=America/Sao_Paulo date +%Y-%m-%d).sql.gz.gpg"
+          /usr/lib/postgresql/17/bin/pg_dump "$DB" --schema=public --no-owner --no-privileges \
+            | gzip -9 \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase-fd 3 -o "$ARQ" 3<<<"$SENHA"
+          ls -lh "$ARQ"
+          echo "ARQ=$ARQ" >> "$GITHUB_ENV"
+
+      - name: Guardar backup (30 dias)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARQ }}
+          path: ${{ env.ARQ }}
+          retention-days: 30
