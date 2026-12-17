@@ -1,7 +1,7 @@
 // Movimentação de estoque: entradas (com pagamento/boletos) e saídas (substitui movestoque.lovable.app).
 import { api } from '../api.js';
 import { h, card, field, input, select, textarea, combo, brl, hojeISO, diaSemana, parseNum, alertBox } from '../ui.js';
-import { publicLayout, successCard, lembrar, nomeSessao } from './_public.js';
+import { publicLayout, successCard, lembrar, nomeSessao, rascunhoAuto } from './_public.js';
 
 const FORMAS = ['À vista', 'Boleto', 'Pix', 'Cartão', 'Dinheiro', 'Transferência'];
 const soNumero = (v) => v.replace(/[^\d.,]/g, '');
@@ -14,6 +14,13 @@ export async function render(root) {
   let insumos = [];
   const content = h('div', { class: 'form-stack' });
   body.append(content);
+  const rasc = rascunhoAuto('movimentacao', content, {
+    ler: () => st,
+    aplicar: ({ nome, ...d }) => Object.assign(st, d),
+    temConteudo: (d) => !!(d.tipo && ((d.itens || []).some((i) => i.produto || i.quantidade) || d.observacao || d.fornecedor)),
+  });
+  let aviso = rasc.aviso();
+  if (aviso) body.insertBefore(aviso, content);
   let bancos = [];
   api.get('/api/public/insumos').then((r) => { insumos = r.produtos; draw(); }).catch((e) => content.prepend(alertBox(`Falha ao carregar produtos: ${e.message}`)));
   api.get('/api/public/bancos').then((r) => { bancos = r.bancos || []; }).catch(() => {});
@@ -133,6 +140,7 @@ export async function render(root) {
           pagamento: st.tipo === 'ENTRADA' ? { forma: st.forma, fornecedor: st.fornecedor, banco: st.banco, observacao: st.obsBoleto, parcelas: st.parcelas } : undefined,
         });
         lembrar.set({ nome: st.nome });
+        rasc.limpar(); aviso?.remove(); aviso = null;
         content.replaceChildren(successCard('Movimentação registrada!', r.boletos ? `${r.boletos} boleto(s) lançado(s) no financeiro.` : 'O estoque foi atualizado.', () => {
           Object.assign(st, { tipo: '', itens: [novo()], observacao: '', forma: '', fornecedor: '', banco: '', obsBoleto: '', nParcelas: '1', parcelas: [] });
           draw();
@@ -143,7 +151,7 @@ export async function render(root) {
         btn.textContent = 'Registrar movimentação';
       }
     } }, 'Registrar movimentação');
-    return h('div', { class: 'form-stack' }, err, btn);
+    return h('div', { class: 'form-stack envio-fixo' }, err, btn);
   }
 
   draw();

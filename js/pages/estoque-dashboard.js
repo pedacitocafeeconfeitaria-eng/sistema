@@ -23,7 +23,7 @@ export async function render(main) {
   function desenhar() {
     if (!dados) return;
     const range = rangeOf(st);
-    const catDe = new Map(dados.base.map((b) => [b.produto.toLowerCase().trim(), b.categoria]));
+    const catDe = new Map(dados.base.map((b) => [String(b.produto || '').toLowerCase().trim(), b.categoria]));
     const movs = dados.movs.filter((m) => inRange(m.data, range) && (!st.loja || m.loja === st.loja));
     const ent = movs.filter((m) => m.tipo === 'Entrada');
     const sai = movs.filter((m) => m.tipo === 'Saída');
@@ -70,7 +70,7 @@ export async function render(main) {
           labels: ks.map(serie.label),
           datasets: [{ label: 'Entradas', data: ks.map((k) => porDia.get(k).eq), borderColor: '#3f8a5c', tension: 0.3, pointRadius: 2 }, { label: 'Saídas', data: ks.map((k) => porDia.get(k).sq), borderColor: '#ff6b73', tension: 0.3, pointRadius: 2 }],
         }) : empty()),
-        card({ title: 'Categorias com maior investimento', desc: 'Soma do valor total das entradas' }, barList(groupSum(ent, (m) => catDe.get(m.produto.toLowerCase().trim()) || 'Sem categoria', (m) => m.valorTotal), { color: 'var(--info)' })),
+        card({ title: 'Categorias com maior investimento', desc: 'Soma do valor total das entradas' }, barList(groupSum(ent, (m) => catDe.get(String(m.produto || '').toLowerCase().trim()) || 'Sem categoria', (m) => m.valorTotal), { color: 'var(--info)' })),
         card({ title: 'Produtos com maior valor movimentado', desc: 'Ranking por valor total' }, barList(groupSum(movs, (m) => m.produto, (m) => m.valorTotal), { limit: 10, color: 'var(--sage)' })),
         card({ title: 'Sugestão de compra', desc: 'Produtos críticos e zerados' }, table([
           { label: 'Produto', key: 'produto' },

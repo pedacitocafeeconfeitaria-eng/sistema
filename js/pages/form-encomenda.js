@@ -1,7 +1,7 @@
 // Encomendas pelo balcão: bolo decorado ou evento (mini croissant, ciabatta, brownie...) e agenda da cozinha.
 import { api } from '../api.js';
 import { h, card, field, input, select, textarea, seg, toast, brl, parseNum, hojeISO, dataBR, diaSemana, loading, icon } from '../ui.js';
-import { publicLayout, successCard, LOJAS, lembrar, nomeSessao } from './_public.js';
+import { publicLayout, successCard, LOJAS, lembrar, nomeSessao, rascunhoAuto } from './_public.js';
 import { comprovante, relatorioCozinha, STATUS, linkWhats, textoCliente } from './_encomenda.js';
 
 export async function render(root) {
@@ -12,6 +12,16 @@ export async function render(root) {
   const content = h('div', { class: 'form-stack' });
   body.append(topo, content);
   const trocar = () => { topo.replaceChildren(seg([{ value: 'nova', label: 'Nova encomenda' }, { value: 'agenda', label: 'Agenda' }], aba, (v) => { aba = v; trocar(); })); aba === 'nova' ? nova() : agenda(); };
+
+  // rascunho da nova encomenda: guardado no aparelho até registrar
+  let atual = null; let pendente = null;
+  const rasc = rascunhoAuto('encomenda', content, {
+    ler: () => (aba === 'nova' && atual ? atual() : null),
+    aplicar: (d) => { pendente = d; },
+    temConteudo: (d) => !!(d && (Object.entries(d.campos || {}).some(([k, v]) => v && k !== 'atendente' && k !== 'loja') || Object.values(d.bolo || {}).some(Boolean))),
+  });
+  let aviso = rasc.aviso();
+  if (aviso) body.insertBefore(aviso, content);
 
   let catalogo = [];
   try { catalogo = await api.get('/api/public/catalogo-encomenda'); } catch (e) { toast(e.message, 'error'); }
@@ -56,9 +66,16 @@ export async function render(root) {
     const entregaSeg = h('div');
     const desenharEntrega = () => { entregaSeg.replaceChildren(seg([{ value: 'RETIRADA', label: 'Retirada na loja' }, { value: 'ENTREGA', label: 'Entrega' }], st.entrega_tipo, (v) => { st.entrega_tipo = v; desenharEntrega(); })); enderecoBox.style.display = st.entrega_tipo === 'ENTREGA' ? '' : 'none'; };
     if (st.tipo === 'BOLO' && !st.itens.length) st.itens.push({ descricao: 'Bolo decorado', quantidade: '1', preco_unit: '' });
+    atual = () => ({ st: { tipo: st.tipo, entrega_tipo: st.entrega_tipo, itens: st.itens }, campos: Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])), bolo: Object.fromEntries(Object.entries(bolo).map(([k, el]) => [k, el.value])) });
+    if (pendente) {
+      Object.assign(st, pendente.st || {});
+      for (const [k, v] of Object.entries(pendente.campos || {})) if (f[k] && !(k === 'atendente' && nomeSessao())) f[k].value = v;
+      for (const [k, v] of Object.entries(pendente.bolo || {})) if (bolo[k]) bolo[k].value = v;
+      pendente = null;
+    }
     desenharTipo(); desenharEntrega(); desenharItens();
 
-    const salvar = h('button', { class: 'btn big', onClick: async () => {
+    const salvar = h('button', { class: 'btn big block', onClick: async () => {
       const dados = {
         tipo: st.tipo, loja: f.loja.value, cliente_nome: f.cliente.value.trim(), cliente_fone: f.fone.value.trim(), data_entrega: f.data.value, hora_entrega: f.hora.value,
         entrega_tipo: st.entrega_tipo, endereco: st.entrega_tipo === 'ENTREGA' ? f.endereco.value : '', sinal: parseNum(f.sinal.value), observacao: f.obs.value.trim(), atendente: f.atendente.value.trim(),
@@ -71,6 +88,7 @@ export async function render(root) {
       try {
         const { numero } = await api.post('/api/public/encomenda', dados);
         lembrar.set({ nome: dados.atendente, loja: dados.loja });
+        rasc.limpar(); aviso?.remove(); aviso = null; atual = null;
         const enc = { ...dados, numero, total: total(), status: 'CONFIRMADO' };
         content.replaceChildren(successCard(`Encomenda ${numero} registrada`, `${dados.cliente_nome} · ${dataBR(dados.data_entrega)} ${dados.hora_entrega || ''}`, () => nova(),
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } },
@@ -89,7 +107,7 @@ export async function render(root) {
         h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' } }, addSel,
           h('button', { class: 'btn ghost small', onClick: () => { st.itens.push({ descricao: '', quantidade: '1', preco_unit: '' }); desenharItens(); } }, '+ Item livre')),
         h('div', { class: 'form-row', style: { marginTop: '10px' } }, field('Sinal pago (R$)', f.sinal), h('div', {}, totalBox))),
-      card({}, field('Observações', f.obs)), salvar);
+      card({}, field('Observações', f.obs)), h('div', { class: 'envio-fixo' }, salvar));
   }
 
   async function agenda() {
