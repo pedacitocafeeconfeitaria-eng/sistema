@@ -700,3 +700,30 @@ body { background: var(--cream); color: var(--ink); }
   .card > .table-wrap { margin: 0; }
   .tbl.cards td::before { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 11.5px; }
 }
+
+/* ---------- Contagem de estoque: lista compacta, grupos por categoria e rodapé fixo ---------- */
+.contagem-lista { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.contagem-grupo { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 2px 2px; font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--sage-700); }
+.contagem-grupo:first-child { margin-top: 0; }
+.contagem-grupo-n { font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.contagem-linha { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; transition: background-color .15s, border-color .15s; }
+.contagem-linha.ok { background: var(--sage-50); border-color: var(--sage-100); }
+.contagem-info { flex: 1; min-width: 0; }
+.contagem-nome { font-size: 14px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.contagem-meta { font-size: 12px; color: var(--muted); margin-top: 1px; font-variant-numeric: tabular-nums; }
+.contagem-qtd { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.input.contagem-campo { width: 76px; padding: 10px 10px; text-align: right; font-variant-numeric: tabular-nums; }
+.contagem-un { font-size: 12px; color: var(--muted); width: 26px; }
+.contagem-rodape { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px -50px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(248, 244, 234, .96); border-top: 1px solid var(--line); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.contagem-rodape .alert { margin-bottom: 8px; }
+.contagem-rodape-linha { display: flex; align-items: center; gap: 14px; }
+.contagem-rodape-info { flex: 1; min-width: 0; }
+.contagem-progresso { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.contagem-barra { height: 5px; border-radius: 99px; background: var(--sage-100); margin: 5px 0 3px; overflow: hidden; }
+.contagem-barra-fill { height: 100%; width: 0; background: var(--sage); border-radius: 99px; transition: width .2s; }
+.contagem-salvo { font-size: 11.5px; color: var(--muted); }
+.btn.contagem-salvar { flex-shrink: 0; min-height: 48px; padding: 12px 18px; font-size: 15px; }
+@media (max-width: 640px) {
+  .input.contagem-campo { font-size: 16px; }
+  .contagem-nome { font-size: 13.5px; }
+}
