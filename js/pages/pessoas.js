@@ -1,6 +1,6 @@
 // Gestão de pessoas: colaboradores, ocorrências, férias e documentos.
 import { sb } from '../api.js';
-import { h, kpi, card, brl, num, dataBR, hojeISO, loading, alertBox, table, icon } from '../ui.js';
+import { h, kpi, card, brl, num, dataBR, hojeISO, loading, alertBox, table, icon, toast } from '../ui.js';
 import { pageHeader } from './_painel.js';
 import { paginaLista, abas, ok, formulario, abrirArquivo, drawer } from '../crud.js';
 import { exportarFicha, copiarFicha, enderecoTexto, tempoDeCasa } from '../ficha-colaborador.js';
@@ -31,7 +31,15 @@ const CAMPOS_DADOS = [
   { key: 'contato_emergencia', label: 'Contato de emergência', placeholder: 'Nome, parentesco e telefone' },
 ];
 const fmtCPF = (v) => { const d = String(v || '').replace(/\D/g, ''); return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : v; };
-const DOCS = ['Contrato de trabalho', 'RG / CPF', 'Carteira de trabalho', 'ASO (exame)', 'Certificado / curso', 'Termo assinado', 'Comprovante de endereço', 'Outro'];
+const DOCS = ['Ficha de registro', 'Cartão ponto', 'Contrato de trabalho', 'Contrato de experiência', 'Advertência / suspensão assinada', 'Holerite / recibo de pagamento',
+  'Recibo de férias', 'ASO (exame)', 'RG / CPF', 'Carteira de trabalho', 'Comprovante de endereço', 'Certificado / curso', 'Termo assinado', 'Rescisão', 'Outro'];
+const COM_COMPETENCIA = ['Cartão ponto', 'Holerite / recibo de pagamento', 'Recibo de férias'];
+const mesBR = (c) => (c ? c.split('-').reverse().join('/') : '');
+const CAMPOS_DOC = [{ key: 'tipo', label: 'Tipo', tipo: 'select', opcoes: DOCS, obrigatorio: true, largura: 'meia' },
+  { key: 'competencia', label: 'Mês de referência', tipo: 'month', largura: 'meia', dica: 'Para cartão ponto, holerite, férias.' },
+  { key: 'titulo', label: 'Título / descrição', largura: 'meia' }, { key: 'validade', label: 'Validade', tipo: 'date', largura: 'meia', dica: 'Para ASO, contrato de experiência…' }];
+const ARQ_DOC = { bucket: 'pessoas', campoPath: 'arquivo_path', campoNome: 'arquivo_nome', pasta: 'documentos', label: 'Arquivo (PDF ou foto) *' };
+const exigeArquivo = (lin) => { if (!lin.arquivo_path) throw new Error('Escolha o arquivo (PDF ou foto).'); if (!COM_COMPETENCIA.includes(lin.tipo)) return; if (!lin.competencia) throw new Error('Informe o mês de referência.'); };
 
 export async function render(main, { match }) {
   const aba = match[1] || 'equipe';
@@ -76,13 +84,12 @@ export async function render(main, { match }) {
   });
   if (aba === 'documentos') return paginaLista(area, {
     tabela: 'documentos_pessoas', titulo: 'documento', novoLabel: 'Anexar documento', ordem: ['criado_em', false],
-    busca: ['titulo', 'tipo', 'arquivo_nome'], filtros: [filtroFunc, { key: 'tipo', label: 'Tipo', opcoes: DOCS }],
-    colunas: [colFunc, { label: 'Tipo', key: 'tipo' }, { label: 'Título', key: 'titulo' },
+    busca: ['titulo', 'tipo', 'arquivo_nome', 'competencia'], filtros: [filtroFunc, { key: 'tipo', label: 'Tipo', opcoes: DOCS }],
+    colunas: [colFunc, { label: 'Tipo', key: 'tipo' }, { label: 'Mês', render: (d) => mesBR(d.competencia) || '—' }, { label: 'Título', key: 'titulo' },
       { label: 'Validade', render: (d) => (d.validade ? h('span', { class: `badge ${d.validade < hojeISO() ? 'danger' : ''}` }, dataBR(d.validade)) : '—') },
       { label: 'Enviado em', render: (d) => dataBR(d.criado_em) }],
-    arquivo: { bucket: 'pessoas', campoPath: 'arquivo_path', campoNome: 'arquivo_nome', pasta: 'documentos', label: 'Arquivo *' },
-    campos: [campoFunc, { key: 'tipo', label: 'Tipo', tipo: 'select', opcoes: DOCS, obrigatorio: true, largura: 'meia' }, { key: 'validade', label: 'Validade', tipo: 'date', largura: 'meia' },
-      { key: 'titulo', label: 'Título / descrição' }],
+    arquivo: ARQ_DOC,
+    campos: [campoFunc, ...CAMPOS_DOC],
   });
 }
 
@@ -144,6 +151,12 @@ async function ficha(f) {
           ok(await sb.from('funcionarios_dados').upsert({ ...lin, funcionario_id: f.id }));
         } })) reabrir();
     };
+    let confirma = null;
+    const apagarDoc = async (doc) => {
+      if (confirma !== doc.id) { confirma = doc.id; toast('Toque de novo na lixeira para apagar o documento.', 'warn'); setTimeout(() => { confirma = null; }, 5000); return; }
+      try { ok(await sb.from('documentos_pessoas').delete().eq('id', doc.id)); await sb.storage.from('pessoas').remove([doc.arquivo_path]); toast('Documento apagado.', 'ok'); reabrir(); }
+      catch (e) { toast(e.message, 'error'); }
+    };
     const blocoDados = d === null
       ? alertBox(/does not exist|schema cache/i.test(dp.error.message)
         ? 'Os dados pessoais ainda não foram ativados no banco (falta rodar o script 024_dados_pessoais.sql no Supabase).'
@@ -170,7 +183,16 @@ async function ficha(f) {
         aoSalvar: async (lin) => ok(await sb.from('ocorrencias').insert({ ...lin, funcionario_id: f.id })) })) reabrir(); } }, icon('plus'), 'Ocorrência'),
       h('div', { class: 'form-section-title', style: { marginTop: '18px' } }, 'Férias'),
       table([{ label: 'Início', render: (x) => dataBR(x.inicio) }, { label: 'Fim', render: (x) => dataBR(x.fim) }, { label: 'Status', key: 'status' }], fe, { maxHeight: false, emptyText: 'Nenhum período registrado.' }),
-      h('div', { class: 'form-section-title', style: { marginTop: '18px' } }, 'Documentos'),
-      table([{ label: 'Tipo', key: 'tipo' }, { label: 'Título', key: 'titulo' }, { label: '', render: (doc) => h('button', { class: 'link-btn', onClick: () => abrirArquivo('pessoas', doc.arquivo_path) }, 'Abrir') }], docs, { maxHeight: false, emptyText: 'Nenhum documento anexado.' }));
+      h('div', { class: 'form-section-title', style: { marginTop: '18px' } }, `Documentos (${docs.length})`),
+      table([{ label: 'Tipo', key: 'tipo' }, { label: 'Mês / descrição', render: (doc) => [mesBR(doc.competencia), doc.titulo].filter(Boolean).join(' · ') || '—' },
+        { label: 'Enviado', render: (doc) => dataBR(doc.criado_em) },
+        { label: '', render: (doc) => h('div', { class: 'row-actions' },
+          h('button', { class: 'link-btn', onClick: () => abrirArquivo('pessoas', doc.arquivo_path) }, 'Abrir'),
+          h('button', { class: 'btn ghost small danger-text', title: 'Apagar', onClick: () => apagarDoc(doc) }, icon('trash'))) }],
+        [...docs].sort((a, b) => DOCS.indexOf(a.tipo) - DOCS.indexOf(b.tipo) || String(b.competencia || '').localeCompare(String(a.competencia || ''))),
+        { maxHeight: false, emptyText: 'Nenhum documento anexado.' }),
+      h('button', { class: 'btn ghost small', style: { marginTop: '8px' }, onClick: async () => {
+        if (await formulario({ titulo: `Anexar documento · ${f.nome}`, campos: CAMPOS_DOC, valores: {}, tabela: 'documentos_pessoas', arquivo: ARQ_DOC,
+          aoSalvar: async (lin) => { exigeArquivo(lin); ok(await sb.from('documentos_pessoas').insert({ ...lin, funcionario_id: f.id })); } })) reabrir(); } }, icon('plus'), 'Anexar documento'));
   } catch (e) { corpo.replaceChildren(alertBox(e.message)); }
 }

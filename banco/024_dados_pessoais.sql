@@ -1,4 +1,4 @@
--- 024 · Dados pessoais dos colaboradores (CPF, RG, PIS, endereço, filiação...)
+-- 024 · Dados pessoais dos colaboradores (CPF, RG, PIS, endereço, filiação...) e mês de referência dos documentos
 --
 -- Ficam numa tabela separada de "funcionarios" de propósito: a lista de colaboradores é lida por
 -- outras telas (tarefas, financeiro, configurações), mas CPF, documentos e endereço só podem ser
@@ -47,5 +47,9 @@ begin new.atualizado_em := now(); new.atualizado_por := auth.uid(); return new; 
 drop trigger if exists funcionarios_dados_atualizado on funcionarios_dados;
 create trigger funcionarios_dados_atualizado before update on funcionarios_dados
   for each row execute function _funcionarios_dados_atualizado();
+
+-- Documentos do colaborador: mês de referência (cartão ponto, holerite, férias), no formato AAAA-MM
+alter table documentos_pessoas add column if not exists competencia text;
+create index if not exists documentos_pessoas_func on documentos_pessoas (funcionario_id, tipo, competencia);
 
 select 'ok' as resultado, (select count(*) from funcionarios where ativo) colaboradores_ativos;
