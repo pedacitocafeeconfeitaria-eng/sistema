@@ -549,3 +549,154 @@ table.dre .dre-total.final td:first-child { background: #2f3a32; }
   .ia-msgs { padding: 12px; } .ia-msg { max-width: 92%; }
   .ia-btn-foto { padding-left: 10px; padding-right: 10px; font-size: 0; gap: 0; }
 }
+
+/* =====================================================================
+   v5 · Novo visual (dez/2026): logo oficial, menu verde-escuro sóbrio,
+   coral só para alertas, barra no topo, rótulos sem caixa alta,
+   tabelas e indicadores mais limpos. Só aparência: nada de dados muda.
+   ===================================================================== */
+:root {
+  --sidebar: #1f2b25;
+  --sage: #2f5d46;
+  --sage-700: #234836;
+  --sage-900: #1e2621;
+  --sage-100: #e5efe8;
+  --sage-50: #f1f5f2;
+  --ink: #1e2621;
+  --muted: #5f6b63;
+  --line: #e7e1d7;
+  --paper: #ffffff;
+  --cream: #f5f1ea;
+  --revenue: #23663f;
+  --revenue-100: #e5f2ea;
+  --expense: #b3362f;
+  --expense-100: #fce9e7;
+  --warning: #8a5700;
+  --warning-100: #fbf0da;
+  --shadow: none;
+  --radius: 12px;
+}
+body { background: var(--cream); color: var(--ink); }
+
+/* Marca */
+.brand-logo { display: block; height: 46px; width: auto; }
+.sidebar-brand { padding: 18px 16px 16px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.mobile-bar .brand-logo { height: 34px; }
+.login-card .brand-logo, .codigo-card .brand-logo { height: 52px; }
+.portal-hero .brand-logo { height: 56px; }
+.public-hero .brand-logo { height: 44px; }
+
+/* Menu lateral */
+.sidebar { background: var(--sidebar); }
+.nav-title { font-size: 11px; font-weight: 600; letter-spacing: .06em; opacity: 1; color: #8e9c94; padding: 14px 10px 6px; }
+.nav-link { color: #c5cfc9; font-weight: 500; font-size: 14px; }
+.nav-link:hover { background: #2a3831; color: #fff; }
+.nav-link.active { background: #33443b; color: #fff; box-shadow: inset 3px 0 0 #e8655f; }
+.nav-link.open { background: transparent; color: #fff; }
+.nav-sub { border-left-color: rgba(255,255,255,.12); }
+.nav-sub .nav-link.active { background: #33443b; box-shadow: none; }
+.sidebar-foot { border-top-color: rgba(255,255,255,.07); }
+.avatar { background: var(--sage); font-weight: 600; }
+
+/* Barra do topo */
+.app-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 34px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; min-height: 62px; }
+.app-crumbs { display: flex; align-items: center; gap: 8px; font-size: 14px; min-width: 0; }
+.app-crumbs b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-header-acoes { display: flex; align-items: center; gap: 14px; }
+.app-data { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.app-header .sino { color: var(--ink); border: 1px solid var(--line); width: 38px; height: 38px; border-radius: 8px; }
+.app-header .sino-num { box-shadow: 0 0 0 2px #fff; }
+.app-user { display: flex; align-items: center; gap: 10px; padding-left: 14px; border-left: 1px solid var(--line); line-height: 1.2; }
+.app-user .who { font-size: 14px; font-weight: 600; }
+.app-user .role { font-size: 12px; color: var(--muted); }
+
+/* Títulos */
+.main { padding: 26px 34px 60px; max-width: 1360px; }
+.page-title { font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+.page-sub { font-size: 14px; }
+.section-title { font-size: 12px; font-weight: 600; letter-spacing: .06em; }
+
+/* Cartões e indicadores */
+.card, .kpi { box-shadow: none; border-color: var(--line); background: #fff; }
+.card-title { font-weight: 600; font-size: 16px; }
+.card-desc { font-size: 13px; }
+.kpi::before { display: none; }
+.kpi { padding: 18px 20px; }
+.kpi-label { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; }
+.kpi-value, .kpi.big .kpi-value { font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+.t-revenue .kpi-value, .t-info .kpi-value, .t-sage .kpi-value, .t-coral .kpi-value { color: var(--ink); }
+.kpi.t-expense .kpi-value, .kpi.big.t-expense .kpi-value { color: var(--expense); }
+.kpi.t-warning .kpi-value, .kpi.big.t-warning .kpi-value { color: var(--warning); }
+.kpi-hint { font-size: 12.5px; }
+.grid.g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.health-dot { width: 12px; height: 12px; }
+
+/* Pontos de atenção (painel) */
+.atencao-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.atencao-item { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 10px; text-decoration: none; color: var(--ink); background: var(--warning-100); }
+.atencao-item.danger { background: #fdf3f2; }
+.atencao-item b { font-weight: 600; font-size: 14px; }
+.atencao-item span { font-size: 13px; color: var(--muted); }
+.atencao-item:hover { outline: 1px solid var(--line); }
+
+/* Etiquetas de status */
+.badge { font-weight: 600; font-size: 12px; padding: 2px 9px; }
+.badge.solid-danger { background: var(--expense); color: #fff; }
+.badge.review { background: #eceaf4; color: #4b4a7a; }
+.neg { color: var(--expense); font-weight: 600; }
+
+/* Botões e campos */
+.btn { border-radius: 8px; font-weight: 600; background: var(--sage); }
+.btn:hover { background: var(--sage-700); }
+.btn.coral { background: var(--sage); }
+.btn.coral:hover { background: var(--sage-700); }
+.btn.ghost { background: #fff; border-color: #ddd5c8; }
+.btn.ghost:hover { background: var(--sage-50); }
+.input, .select, .textarea { border: 1px solid #ddd5c8; border-radius: 8px; }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--sage); box-shadow: 0 0 0 3px rgba(47,93,70,.15); }
+.field > span { font-weight: 600; }
+.seg { background: #efeae2; border: 0; border-radius: 8px; padding: 3px; gap: 2px; }
+.seg button { font-weight: 500; border-radius: 6px; }
+.seg button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(30,38,33,.12); }
+.tab { font-weight: 600; }
+.tab.on { color: var(--ink); border-bottom-color: var(--sage); }
+.chip:hover { border-color: var(--sage); }
+
+/* Filtros: barra de ferramentas compacta */
+.filters { box-shadow: none; border-radius: 12px; padding: 12px 14px; }
+.filters .field > span { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; }
+.filters .field-busca { flex: 1 1 220px; max-width: 340px; }
+
+/* Tabelas */
+.card > .table-wrap { margin: 0 -20px; }
+.tbl th { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; background: #faf8f4; padding: 10px 16px; border-bottom-color: var(--line); }
+.tbl td { padding: 11px 16px; border-bottom-color: #efeae2; }
+.tbl tbody tr:hover { background: #faf8f4; }
+
+/* Formulários da equipe (portal) */
+.portal-hero { background: var(--sidebar); }
+.public-hero { background: var(--sidebar); }
+.portal-hero h1 { font-weight: 700; }
+.public-hero h1 { font-weight: 700; }
+.portal-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 16px; row-gap: 4px; align-items: start; align-content: start; border-radius: 12px; box-shadow: none; padding: 20px; }
+.portal-card:hover { transform: none; box-shadow: none; border-color: var(--sage); }
+.portal-icon { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; background: #eef3ef; color: var(--sage); }
+.portal-card h3 { font-size: 16px; font-weight: 600; }
+.portal-card p { font-size: 14px; line-height: 1.45; }
+.login-wrap { background: var(--cream); }
+.login-card { border-radius: 16px; box-shadow: 0 10px 30px rgba(30,38,33,.08); }
+.protocol { color: var(--sage); }
+
+/* Celular */
+@media (max-width: 1200px) { .grid.g5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .app-header { display: none; }
+  .mobile-bar { background: var(--sidebar); }
+  .main { padding: 16px 14px calc(40px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  .grid.g5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi { padding: 12px 14px; }
+  .card > .table-wrap { margin: 0; }
+  .tbl.cards td::before { text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 11.5px; }
+}

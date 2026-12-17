@@ -36,6 +36,20 @@ export async function render(main, { session }) {
     const qP = sum(prod, (p) => p.quantidade);
     const qD = sum(desp, (d) => d.quantidade);
     const blocos = [];
+    const saldos = est ? calcSaldos(est.base, est.movs, st.loja) : [];
+
+    // Pontos de atenção: o que pede ação agora (só aparece quando há algo)
+    const pontos = (vencidos) => {
+      const itens = [];
+      if (vencidos && vencidos.length) itens.push({ cls: 'danger', titulo: `${num(vencidos.length)} conta(s) vencida(s)`, det: `${brl(sum(vencidos, (m) => m.valor))} em atraso → ver contas a pagar`, href: '/gestao/contas-pagar' });
+      const neg = saldos.filter((x) => x.saldo < 0).length;
+      if (neg) itens.push({ cls: 'warn', titulo: `${num(neg)} produto(s) com saldo negativo`, det: 'Saída lançada sem a entrada → conferir estoque', href: '/gestao/estoque' });
+      if (qD > qP && qD > 0) itens.push({ cls: 'warn', titulo: 'Desperdício maior que a produção', det: `${num(qD)} perdas para ${num(qP)} produzidos → produção sem registro?`, href: '/gestao/operacao/ambos' });
+      if (!itens.length) return null;
+      return h('div', { class: 'card atencao', style: { marginTop: '16px' } },
+        h('div', { class: 'card-head' }, h('div', { class: 'card-title' }, 'Pontos de atenção')),
+        h('div', { class: 'atencao-grid' }, itens.map((i) => h('a', { class: `atencao-item ${i.cls}`, href: i.href, 'data-link': true }, h('b', {}, i.titulo), h('span', {}, i.det)))));
+    };
 
     if (admin && fin) {
       const movs = fin.movimentacoes.filter((m) => daLoja(m) && inRange(m.data, range));
@@ -76,9 +90,10 @@ export async function render(main, { session }) {
       blocos.push(
         h('div', { class: 'grid g4' },
           kpi({ label: 'Receita', value: brl(receita), hint: pedidos ? `${num(pedidos)} pedidos` : '', tone: 'revenue', big: true }),
-          kpi({ label: 'Despesas', value: brl(despesa), tone: 'expense', big: true }),
+          kpi({ label: 'Despesas', value: brl(despesa), hint: receita ? `${pct((despesa / receita) * 100)} da receita` : '', tone: 'sage', big: true }),
           kpi({ label: 'Lucro líquido', value: brl(lucro), hint: receita ? `Margem ${pct((lucro / receita) * 100)}` : '', tone: lucro >= 0 ? 'revenue' : 'expense', big: true }),
           kpi({ label: 'Ticket médio', value: pedidos ? brl(receita / pedidos) : '—', hint: 'Receita ÷ pedidos', tone: 'info', big: true })),
+        pontos(vencidos),
         h('div', { class: 'grid g3', style: { marginTop: '16px' } },
           card({ title: 'Saúde financeira', desc: '% sobre a receita bruta do período', cls: 'span2' },
             h('div', { class: 'health', style: { marginBottom: '16px' } }, h('div', { class: 'health-dot', style: { background: geral.cor } }),
@@ -109,7 +124,7 @@ export async function render(main, { session }) {
     }
 
     // Operação e estoque (todos os perfis)
-    const saldos = est ? calcSaldos(est.base, est.movs, st.loja) : [];
+    if (!(admin && fin)) blocos.push(pontos(null));
     blocos.push(h('div', { class: 'section-title' }, 'Operação e estoque'),
       h('div', { class: 'grid g6' },
         kpi({ label: 'Produção (qtd)', value: num(qP), hint: brl(sum(prod, (x) => x.valor)), tone: 'revenue' }),
