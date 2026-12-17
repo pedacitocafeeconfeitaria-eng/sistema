@@ -1,7 +1,7 @@
 // Balcão: relatório diário (substitui registros-pedacito.lovable.app).
 import { api } from '../api.js';
 import { h, card, field, input, select, textarea, radios, combo, brl, hojeISO, diaSemana, parseNum, icon, alertBox } from '../ui.js';
-import { publicLayout, successCard, LOJAS, TURNOS, TIPOS, lembrar, nomeSessao } from './_public.js';
+import { publicLayout, successCard, LOJAS, TURNOS, TIPOS, lembrar, nomeSessao, rascunhoAuto } from './_public.js';
 
 // Produto disponível na loja? (status: Ativo Villa / Ativo Souza Cruz / Ativo Ambos)
 const ativoNaLoja = (status, loja) => {
@@ -19,12 +19,19 @@ export async function render(root) {
   let produtos = [];
   const content = h('div', { class: 'form-stack' });
   body.append(content);
+  const rasc = rascunhoAuto('balcao', content, {
+    ler: () => st,
+    aplicar: ({ nome, ...d }) => Object.assign(st, d),
+    temConteudo: (d) => !!(d.turno || d.teveProblema || d.observacoes || d.teveFalta),
+  });
+  let aviso = rasc.aviso();
+  if (aviso) body.insertBefore(aviso, content);
   api.get('/api/public/produtos-venda').then((r) => { produtos = r.produtos; draw(); }).catch((e) => content.prepend(alertBox(e.message)));
 
   function draw() {
     const loja = select([{ value: '', label: 'Selecione' }, ...LOJAS], { onChange: (e) => { st.loja = e.target.value; draw(); } });
     loja.value = st.loja;
-    const turno = select([{ value: '', label: 'Selecione' }, ...TURNOS], { onChange: (e) => (st.turno = e.target.value) });
+    const turno = select([{ value: '', label: 'Selecione' }, ...TURNOS], { onChange: (e) => { st.turno = e.target.value; } });
     turno.value = st.turno;
     const dia = input({ value: diaSemana(st.data), readOnly: true });
 
@@ -78,6 +85,7 @@ export async function render(root) {
       try {
         await api.post('/api/public/registro', st);
         lembrar.set({ nome: st.nome, loja: st.loja });
+        rasc.limpar(); aviso?.remove(); aviso = null;
         content.replaceChildren(successCard('Relatório enviado com sucesso!', 'Os dados foram registrados.', () => {
           Object.assign(st, { turno: '', teveProblema: '', problemas: [novo()], observacoes: '', teveFalta: '', produtosFalta: '', data: hojeISO() });
           draw();
@@ -88,7 +96,7 @@ export async function render(root) {
         btn.textContent = 'Enviar relatório';
       }
     } }, 'Enviar relatório');
-    return h('div', { class: 'form-stack' }, err, btn);
+    return h('div', { class: 'form-stack envio-fixo' }, err, btn);
   }
 
   draw();

@@ -743,3 +743,23 @@ body { background: var(--cream); color: var(--ink); }
   .card > .table-wrap:not(.scroll-y) { max-height: calc(100vh - 170px); overflow: auto; }
   .card > .table-wrap:not(.scroll-y) .tbl th { z-index: 2; }
 }
+
+/* ---------- Formulários da equipe: botão de envio sempre visível no rodapé ---------- */
+.envio-fixo { position: sticky; bottom: 0; z-index: 5; margin: 0 -16px -50px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(248, 244, 234, .96); border-top: 1px solid var(--line); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.envio-fixo .alert { margin-bottom: 8px; }
+.rascunho-aviso { margin-bottom: 4px; }
+.mostrar-mais { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 2px 2px; font-size: 13px; }
+.mostrar-mais-acoes { display: flex; align-items: center; gap: 14px; }
+.mostrar-mais .link-btn { color: var(--sage-700); font-weight: 600; font-size: 13px; }
+
+/* ---------- Celular: tabelas largas rolam de lado dentro do cartão, sem empurrar a página ---------- */
+@media (max-width: 640px) {
+  .table-wrap:not(:has(> .tbl.cards)) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+/* ---------- PC com tela baixa (notebook): menu lateral mais compacto ---------- */
+@media (min-width: 901px) and (max-height: 760px) {
+  .sidebar-brand { padding: 14px 18px 12px; }
+  .nav-title { padding: 8px 10px 2px; }
+  .nav-link { padding: 6px 10px; }
+  .nav-sub .nav-link { padding: 4px 10px; }
+}

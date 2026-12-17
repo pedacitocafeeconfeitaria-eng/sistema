@@ -15,6 +15,7 @@ export function h(tag, attrs = {}, ...children) {
     else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'html') el.innerHTML = v;
+    else if (k === 'value') el.value = v; // textarea não tem atributo value: sem isso o texto sumia ao redesenhar
     else if (k in el && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
@@ -130,14 +131,39 @@ export function barList(items, { fmt = brl, color = 'var(--sage)', limit = 10, e
 
 export function table(columns, rows, { maxHeight = true, emptyText } = {}) {
   if (!rows.length) return empty(emptyText);
+  const linha = (r) => h('tr', {}, columns.map((c) => {
+    const v = c.render ? c.render(r) : r[c.key];
+    return h('td', { class: c.right ? 'r' : '', 'data-label': c.label || '' }, v instanceof Node ? v : (v ?? '—'));
+  }));
+  // No celular as listas longas aparecem aos poucos (40 por vez), para a página não ficar gigante e lenta.
+  // Nada é escondido de vez: o botão mostra o resto. No computador tudo aparece como antes.
+  const LOTE = 40;
+  const celular = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+  let mostrados = celular && rows.length > LOTE + 10 ? LOTE : rows.length;
+  const tbody = h('tbody', {}, rows.slice(0, mostrados).map(linha));
   // 'cards': no celular cada linha vira um cartão (rótulo à esquerda, valor à direita)
   const t = h('table', { class: 'tbl cards' },
     h('thead', {}, h('tr', {}, columns.map((c) => h('th', { class: c.right ? 'r' : '' }, c.label)))),
-    h('tbody', {}, rows.map((r) => h('tr', {}, columns.map((c) => {
-      const v = c.render ? c.render(r) : r[c.key];
-      return h('td', { class: c.right ? 'r' : '', 'data-label': c.label || '' }, v instanceof Node ? v : (v ?? '—'));
-    })))));
-  return h('div', { class: `table-wrap${maxHeight ? ' scroll-y' : ''}` }, t);
+    tbody);
+  const wrap = h('div', { class: `table-wrap${maxHeight ? ' scroll-y' : ''}` }, t);
+  if (mostrados < rows.length) {
+    const info = h('span', { class: 'muted' });
+    const mais = h('button', { class: 'btn ghost small', type: 'button' });
+    const todos = h('button', { class: 'link-btn', type: 'button' }, 'Mostrar todos');
+    const barra = h('div', { class: 'mostrar-mais' }, info, h('div', { class: 'mostrar-mais-acoes' }, mais, todos));
+    const atualiza = () => {
+      const resta = rows.length - mostrados;
+      if (resta <= 0) return barra.remove();
+      info.textContent = `Mostrando ${mostrados} de ${rows.length}`;
+      mais.textContent = `Mostrar mais ${Math.min(LOTE, resta)}`;
+    };
+    const ate = (n) => { tbody.append(...rows.slice(mostrados, n).map(linha)); mostrados = Math.min(n, rows.length); atualiza(); };
+    mais.addEventListener('click', () => ate(mostrados + LOTE));
+    todos.addEventListener('click', () => ate(rows.length));
+    atualiza();
+    wrap.append(barra);
+  }
+  return wrap;
 }
 
 export function progress(p, color) {

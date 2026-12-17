@@ -189,6 +189,8 @@ async function render() {
   if (session.user.role !== 'pendente') iniciarNotificacoes().catch(() => {});
   const main = h('main', { class: 'main' });
   root.replaceChildren(shell(path, main));
+  // no computador, mantém o item do menu da página atual à vista (o menu é longo em telas baixas)
+  if (window.matchMedia('(min-width: 901px)').matches) requestAnimationFrame(() => root.querySelector('.sidebar-scroll .nav-link.active')?.scrollIntoView({ block: 'nearest' }));
   if (!route) { main.append(alertBox('Página não encontrada.')); return; }
   if (session.user.role === 'pendente') { main.append(alertBox(`Sua conta (${session.user.email}) foi criada e está aguardando o administrador liberar o acesso.`, 'warn')); return; }
   if (session.user.precisaAtivar2fa && route.area !== 'conta') return navigate('/gestao/seguranca', true);
