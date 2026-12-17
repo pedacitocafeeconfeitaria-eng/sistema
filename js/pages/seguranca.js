@@ -2,7 +2,7 @@
 import { sb } from '../api.js';
 import { h, card, field, input, toast, loading, alertBox } from '../ui.js';
 import { pageHeader } from './_painel.js';
-import { situacao2fa, fatoresVerificados, confirmarCodigo, MINUTOS_INATIVO } from '../seguranca.js';
+import { situacao2fa, fatoresVerificados, confirmarCodigo, MINUTOS_INATIVO, aparelhoConfiavel, marcarAtividade } from '../seguranca.js';
 import { refreshSession } from '../app.js';
 
 const codigoInput = () => input({ inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, placeholder: '000000', style: { maxWidth: '160px', letterSpacing: '4px', fontSize: '18px' } });
@@ -21,9 +21,19 @@ export async function render(main, { session }) {
       if (sit.precisaAtivar) blocos.push(alertBox('O administrador exige a verificação em duas etapas. Ative abaixo para voltar a usar o sistema.', 'warn'));
       blocos.push(fatores.length ? blocoAtivo(fatores[0]) : blocoAtivar());
       if (admin) blocos.push(blocoExigir(sit, fatores.length > 0));
-      blocos.push(card({ title: 'Saída automática', desc: `Se o sistema ficar ${MINUTOS_INATIVO} minutos sem uso neste aparelho, a sessão da gestão é encerrada e é preciso entrar de novo. Os formulários da equipe não são afetados.` }));
+      blocos.push(blocoSaida());
       area.replaceChildren(h('div', { class: 'form-stack', style: { gap: '16px', maxWidth: '760px' } }, blocos));
     } catch (e) { area.replaceChildren(alertBox(e.message)); }
+  }
+
+  function blocoSaida() {
+    const caixa = h('input', { type: 'checkbox', checked: aparelhoConfiavel.get(), onChange: () => {
+      aparelhoConfiavel.set(caixa.checked); marcarAtividade();
+      toast(caixa.checked ? 'Este aparelho não será mais desconectado por inatividade.' : 'Este aparelho volta a desconectar depois de 1 hora parado.', 'ok');
+    } });
+    return card({ title: 'Saída automática', desc: `Se o sistema ficar ${MINUTOS_INATIVO} minutos sem uso, a sessão da gestão é encerrada e é preciso entrar de novo. Os formulários da equipe não são afetados.` },
+      h('label', { style: { display: 'flex', gap: '10px', alignItems: 'flex-start', cursor: 'pointer' } }, caixa,
+        h('span', {}, h('b', {}, 'Não desconectar este aparelho. '), h('span', { class: 'muted' }, 'Marque só no computador fixo e seguro onde rodam as rotinas automáticas (ex.: o notebook). Não marque em celular nem em computador da loja.'))));
   }
 
   function blocoAtivo(fator) {

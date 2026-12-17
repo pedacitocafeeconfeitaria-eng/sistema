@@ -6,7 +6,11 @@ export const MINUTOS_INATIVO = 60; // sem mexer no sistema por 1 hora, a gestão
 const ATIV_KEY = 'pedacito_gestao_ultima_atividade';
 const ler = () => { try { return Number(localStorage.getItem(ATIV_KEY)) || 0; } catch { return 0; } };
 export function marcarAtividade() { try { localStorage.setItem(ATIV_KEY, String(Date.now())); } catch { /* sem armazenamento */ } }
-export const inativoDemais = () => { const t = ler(); return t > 0 && Date.now() - t > MINUTOS_INATIVO * 60 * 1000; };
+// Aparelho fixo e seguro (ex.: o notebook onde rodam as rotinas automáticas): não desconecta por inatividade
+const CONF_KEY = 'pedacito_aparelho_confiavel';
+export const aparelhoConfiavel = { get: () => { try { return localStorage.getItem(CONF_KEY) === '1'; } catch { return false; } },
+  set: (v) => { try { if (v) localStorage.setItem(CONF_KEY, '1'); else localStorage.removeItem(CONF_KEY); } catch { /* sem armazenamento */ } } };
+export const inativoDemais = () => { if (aparelhoConfiavel.get()) return false; const t = ler(); return t > 0 && Date.now() - t > MINUTOS_INATIVO * 60 * 1000; };
 
 let ultimaGravacao = 0;
 export function vigiarInatividade(aoExpirar) {
