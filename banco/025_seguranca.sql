@@ -6,8 +6,9 @@
 -- digitar o código do aplicativo autenticador (sessão "aal2"). Assim, mesmo que
 -- alguém descubra a senha, não entra. Quem ainda não ativou continua entrando
 -- como antes, a menos que o administrador ligue "exigir_2fa" (aí todos da
--- gestão precisam ativar). Contas usadas por robôs não devem ser da gestão
--- com 2FA exigido: os robôs usam a chave de serviço, que não passa por aqui.
+-- gestão precisam ativar). ATENÇÃO: os robôs do GitHub entram com a conta
+-- "Robô (importação automática)", que não tem como digitar código: não ligue
+-- exigir_2fa enquanto os robôs usarem login com senha.
 -- =====================================================================
 
 insert into config (chave, valor) values ('exigir_2fa', 'false'::jsonb) on conflict (chave) do nothing;
