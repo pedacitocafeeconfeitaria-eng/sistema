@@ -65,6 +65,7 @@ function controle(f, valor, set) {
       onInput: (e) => { const s = e.target.value.trim(); set(s === '' ? null : Number(s.replace(/\./g, '').replace(',', '.'))); } });
   }
   if (t === 'date') return input({ type: 'date', value: valor ?? '', onInput: (e) => set(e.target.value || null) });
+  if (t === 'month') return input({ type: 'month', value: valor ?? '', placeholder: 'AAAA-MM', onInput: (e) => set(e.target.value || null) });
   if (t === 'stars') {
     const box = h('div', { class: 'stars' });
     const draw = (v) => box.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h('button', { type: 'button', class: n <= (v || 0) ? 'on' : '', onClick: () => { set(n); draw(n); } }, '★')));
