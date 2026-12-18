@@ -5,7 +5,16 @@ import { h, icon, brl, num, card, kpi, field, input, select, seg, combo, toast, 
 import { pageHeader } from './_painel.js';
 
 const CHAVE = 'pedacito:horas-extras';
-const CHAVE_VALORES = 'pedacito:horas-extras:valores';
+// Valores da hora (dez/2026). Freelancer: sábado e domingo é fim de semana.
+const TIPOS = [
+  { value: 'Hora extra', label: 'Hora extra', valor: 17.49 },
+  { value: 'Folga trabalhada', label: 'Folga trabalhada', valor: 23.33 },
+  { value: 'Freelancer semana', label: 'Freela (semana)', valor: 12 },
+  { value: 'Freelancer fim de semana', label: 'Freela (fim de semana)', valor: 15 },
+];
+const valorDo = (tipo) => TIPOS.find((t) => t.value === tipo)?.valor || 0;
+const fimDeSemana = (iso) => { if (!iso) return false; const [y, m, d] = iso.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); return w === 0 || w === 6; };
+const virgula = (v) => v.toFixed(2).replace('.', ',');
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem(k)) ?? padrao; } catch { return padrao; } };
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem armazenamento: segue só na tela */ } };
 
@@ -25,27 +34,35 @@ export async function render(main) {
   pageHeader(main, { title: 'Hora extra e freelancer', sub: 'Coloque o horário que a pessoa trabalhou e veja quanto pagar' });
 
   let lista = ler(CHAVE, []);
-  const valores = ler(CHAVE_VALORES, {});
   const { data: func } = await sb.from('funcionarios').select('nome,ativo').order('nome').then((r) => r, () => ({ data: [] }));
   const nomes = (func || []).filter((f) => f.ativo).map((f) => ({ value: f.nome, label: f.nome }));
 
-  const f = { nome: '', tipo: 'Hora extra', data: hojeISO(), entrada: '', saida: '', intervalo: '', valorHora: '' };
+  const f = { nome: '', tipo: 'Hora extra', data: hojeISO(), entrada: '', saida: '', intervalo: '', valorHora: virgula(valorDo('Hora extra')) };
 
   // ---------- Formulário ----------
-  const inpData = input({ type: 'date', value: f.data, onInput: (e) => { f.data = e.target.value; atualizar(); } });
+  const inpData = input({ type: 'date', value: f.data, onInput: (e) => { f.data = e.target.value; if (/^Freelancer/.test(f.tipo)) escolherTipo(fimDeSemana(f.data) ? 'Freelancer fim de semana' : 'Freelancer semana'); atualizar(); } });
   const inpEntrada = input({ type: 'time', onInput: (e) => { f.entrada = e.target.value; atualizar(); } });
   const inpSaida = input({ type: 'time', onInput: (e) => { f.saida = e.target.value; atualizar(); } });
   const inpIntervalo = select([{ value: '', label: 'Sem intervalo' }, { value: '15', label: '15 min' }, { value: '30', label: '30 min' }, { value: '60', label: '1 hora' }, { value: '90', label: '1h30' }, { value: '120', label: '2 horas' }],
     { onChange: (e) => { f.intervalo = e.target.value; atualizar(); } });
-  const inpValor = input({ inputmode: 'decimal', placeholder: 'Ex.: 11,00', onInput: (e) => { f.valorHora = e.target.value; atualizar(); } });
+  const inpValor = input({ inputmode: 'decimal', value: f.valorHora, onInput: (e) => { f.valorHora = e.target.value; atualizar(); } });
   const escolherNome = (nome) => {
     f.nome = (nome || '').trim();
-    if (f.nome && valores[f.nome] && !f.valorHora) { f.valorHora = String(valores[f.nome]).replace('.', ','); inpValor.value = f.valorHora; }
     atualizar();
   };
   const campoNome = combo({ options: nomes, placeholder: 'Nome do colaborador ou freelancer', onSelect: (o) => escolherNome(o?.label), onCreate: (t) => { campoNome.setValue(t); escolherNome(t); }, createLabel: 'Usar o nome' });
   campoNome.querySelector('input').addEventListener('change', (e) => escolherNome(e.target.value));
 
+  const segTipo = h('div', { class: 'calc-tipos' });
+  function escolherTipo(tipo) {
+    f.tipo = tipo; f.valorHora = virgula(valorDo(tipo)); inpValor.value = f.valorHora;
+    segTipo.replaceChildren(seg(TIPOS, tipo, (v) => {
+      // freela: o dia escolhido decide se é semana ou fim de semana
+      if (/^Freelancer/.test(v)) v = fimDeSemana(f.data) ? 'Freelancer fim de semana' : 'Freelancer semana';
+      escolherTipo(v); atualizar();
+    }, { compact: true }));
+  }
+  escolherTipo(f.tipo);
   const resultado = h('div', { class: 'calc-resultado' });
   const areaLista = h('div', { class: 'lista-pagamento' });
   const btnAdd = h('button', { class: 'btn block', onClick: adicionar }, icon('plus'), 'Adicionar à lista de pagamento');
@@ -68,7 +85,7 @@ export async function render(main) {
     const r = calcular({ entrada: f.entrada, saida: f.saida, intervalo: f.intervalo, valorHora: vh });
     if (!r || !f.nome) return;
     lista.push({ id: Date.now(), nome: f.nome, tipo: f.tipo, data: f.data, entrada: f.entrada, saida: f.saida, intervalo: Number(f.intervalo) || 0, valorHora: vh, mins: r.mins, valor: r.valor });
-    valores[f.nome] = vh; gravar(CHAVE_VALORES, valores); gravar(CHAVE, lista);
+    gravar(CHAVE, lista);
     toast(`${f.nome}: ${brl(r.valor)} adicionado.`, 'ok');
     // mantém nome, tipo e valor (para lançar outro dia da mesma pessoa); limpa os horários
     f.entrada = ''; f.saida = ''; inpEntrada.value = ''; inpSaida.value = '';
@@ -76,10 +93,11 @@ export async function render(main) {
   }
 
   main.append(h('div', { class: 'grid calc-grid' },
-    card({ title: 'Calcular', desc: 'Se a pessoa saiu depois da meia-noite, é só colocar o horário: o cálculo entende.' },
+    card({ title: 'Calcular', desc: 'O valor da hora vem pelo tipo e pode ser ajustado. Saída depois da meia-noite também funciona.' },
       h('div', { class: 'form-stack' },
         field('Pessoa', campoNome),
-        field('Tipo', seg(['Hora extra', 'Freelancer'], f.tipo, (v) => { f.tipo = v; atualizar(); })),
+        field('Tipo', segTipo),
+        h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '-6px' } }, 'Hora extra R$ 17,49 · Folga trabalhada R$ 23,33 · Freela R$ 12 na semana e R$ 15 no sábado e domingo'),
         h('div', { class: 'form-row' }, field('Dia', inpData), field('Valor da hora (R$)', inpValor)),
         h('div', { class: 'form-row' }, field('Entrou às', inpEntrada), field('Saiu às', inpSaida)),
         field('Intervalo (descontado)', inpIntervalo),

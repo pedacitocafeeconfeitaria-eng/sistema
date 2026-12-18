@@ -754,3 +754,4 @@ body { background: var(--cream); color: var(--ink); }
 .calc-pessoa-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .calc-linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; }
 .calc-linha + .calc-linha { border-top: 1px dashed var(--line); }
+.calc-tipos .seg { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
