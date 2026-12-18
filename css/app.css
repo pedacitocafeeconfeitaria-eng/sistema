@@ -743,3 +743,14 @@ body { background: var(--cream); color: var(--ink); }
   .card > .table-wrap:not(.scroll-y) { max-height: calc(100vh - 170px); overflow: auto; }
   .card > .table-wrap:not(.scroll-y) .tbl th { z-index: 2; }
 }
+
+/* ---------- Hora extra e freelancer ---------- */
+.calc-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 900px) { .calc-grid { grid-template-columns: 1fr; } }
+.calc-resultado { background: var(--sage-50); border-radius: 12px; padding: 14px 16px; }
+.calc-conta { font-size: 14px; color: var(--muted); font-weight: 600; }
+.calc-total { font-size: 32px; font-weight: 800; color: var(--ink); line-height: 1.15; margin: 4px 0 2px; }
+.calc-pessoa { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.calc-pessoa-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.calc-linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; }
+.calc-linha + .calc-linha { border-top: 1px dashed var(--line); }

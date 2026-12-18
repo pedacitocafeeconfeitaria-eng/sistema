@@ -47,6 +47,7 @@ const GESTAO = [
   { re: /^\/gestao\/fichas$/, area: 'fichas', load: () => import('./pages/fichas.js') },
   { re: /^\/gestao\/cadastros\/(produtos|insumos)$/, area: 'cadastros', load: () => import('./pages/cadastros.js') },
   { re: /^\/gestao\/pessoas(?:\/(equipe|ocorrencias|ferias|documentos))?$/, area: 'rh', load: () => import('./pages/pessoas.js') },
+  { re: /^\/gestao\/horas-extras$/, area: 'rh', load: () => import('./pages/horas-extras.js') },
   { re: /^\/gestao\/tarefas$/, area: 'tarefas', load: () => import('./pages/tarefas.js') },
   { re: /^\/gestao\/contratos$/, area: 'contratos', load: () => import('./pages/contratos.js') },
   { re: /^\/gestao\/denuncias$/, area: 'denuncias', load: () => import('./pages/denuncias.js') },
@@ -79,6 +80,7 @@ const NAV = [
   ]],
   ['Pessoas e documentos', [
     { area: 'rh', label: 'Gestão de pessoas', icon: 'users', href: '/gestao/pessoas/equipe', sub: [['Equipe', '/gestao/pessoas/equipe'], ['Ocorrências', '/gestao/pessoas/ocorrencias'], ['Férias', '/gestao/pessoas/ferias'], ['Documentos', '/gestao/pessoas/documentos']] },
+    { area: 'rh', label: 'Hora extra e freela', icon: 'clock', href: '/gestao/horas-extras' },
     { area: 'tarefas', label: 'Tarefas da equipe', icon: 'check', href: '/gestao/tarefas' },
     { area: 'contratos', label: 'Contratos', icon: 'file', href: '/gestao/contratos' },
     { area: 'denuncias', label: 'Denúncias', icon: 'shield', href: '/gestao/denuncias' },
