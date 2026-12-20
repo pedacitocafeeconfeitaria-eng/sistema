@@ -755,3 +755,17 @@ body { background: var(--cream); color: var(--ink); }
 .calc-linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; }
 .calc-linha + .calc-linha { border-top: 1px dashed var(--line); }
 .calc-tipos .seg { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+
+/* Relatórios (markdown) */
+.rel-resumo { line-height: 1.55; margin: 0; }
+.rel-doc { max-width: 920px; }
+.md h2 { font-size: 20px; font-weight: 800; margin: 26px 0 10px; }
+.md h2:first-child { margin-top: 0; }
+.md h3 { font-size: 16.5px; font-weight: 800; margin: 20px 0 8px; }
+.md h4, .md h5 { font-size: 15px; font-weight: 700; margin: 16px 0 6px; }
+.md p { line-height: 1.6; margin: 0 0 12px; }
+.md ul, .md ol { margin: 0 0 14px; padding-left: 22px; line-height: 1.55; }
+.md li { margin-bottom: 5px; }
+.md li.tarefa { list-style: none; margin-left: -20px; }
+.md .table-wrap { margin: 6px 0 16px; overflow-x: auto; }
+.md a { color: var(--sage); text-decoration: underline; word-break: break-word; }

@@ -312,7 +312,7 @@ export async function loadData(name, force = false) {
 export function clearMemo() { memo.clear(); }
 
 // ---------- sessão ----------
-const TODAS = ['dashboard', 'financeiro', 'projecoes', 'operacao', 'estoque', 'compras', 'notas', 'encomendas', 'fichas', 'cadastros', 'rh', 'tarefas', 'contratos', 'denuncias', 'config'];
+const TODAS = ['dashboard', 'financeiro', 'projecoes', 'operacao', 'estoque', 'compras', 'notas', 'encomendas', 'fichas', 'cadastros', 'rh', 'tarefas', 'contratos', 'denuncias', 'relatorios', 'config'];
 export async function carregarSessao() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return null;
